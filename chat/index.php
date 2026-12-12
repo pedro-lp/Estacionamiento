@@ -1,124 +1,91 @@
 <?php
-//header('Cache-Control: no cache'); //no cache
-//session_cache_limiter('private_no_expire'); // works
-#session_cache_limiter('public'); // works too
-#session_start();
-include("../conexion.php");
-require_permission("chat.ver");
-$usuario = $_SESSION['usuario'] ?? 'Invitado';
-$rol = (int) ($_SESSION['rol'] ?? 0);
-$clienteId = active_client_id();
+// Bandeja del chat de ayuda para el personal.
+require_once __DIR__ . "/../conexion.php";
+require_once __DIR__ . "/../chat_lib.php";
+require_permission("chat.atender");
 
+// El administrador general ve cualquier cliente, solo en lectura; el resto, solo el suyo.
+$soloLectura = is_general_admin();
+$clientes = [];
+if ($soloLectura) {
+    $clientes = db_all("SELECT id, nombre, slug FROM clientes ORDER BY nombre");
+    $clienteId = (int) ($_GET["cliente"] ?? 0);
+    $ids = array_column($clientes, "id");
+    if (!in_array((string) $clienteId, array_map("strval", $ids), true)) {
+        $clienteId = $clientes ? (int) $clientes[0]["id"] : 0;
+    }
+} else {
+    $clienteId = (int) (current_client_id() ?? 0);
+}
+$cliente = $clienteId ? db_one("SELECT id, nombre, slug FROM clientes WHERE id = ?", "i", $clienteId) : null;
+if (!$cliente) {
+    http_response_code(404);
+    exit("Cliente no encontrado");
+}
+$esquema = chat_es_https() ? "https" : "http";
+$enlace = $esquema . "://" . ($_SERVER["HTTP_HOST"] ?? "") . dirname(dirname($_SERVER["SCRIPT_NAME"] ?? "/chat/index.php")) . "/ayuda.php?c=" . rawurlencode($cliente["slug"]);
+$enlace = str_replace("//ayuda.php", "/ayuda.php", $enlace);
 ?>
-<html lang="en">
-
+<!DOCTYPE html>
+<html lang="es">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Chat Estacionamiento</title>
+    <title>Chat de ayuda</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.5.3/dist/css/bootstrap.min.css" integrity="sha384-TX8t27EcRE3e/ihU7zmQxVncDAy5uIKz4rEkgIXeMed4M0jlfIDPvg6uqKI2xXr2" crossorigin="anonymous">
     <link rel="stylesheet" href="../assets/app.css">
-    <nav class="navbar navbar-dark parking-navbar justify-content-between">
-        <a class="navbar-brand text-white" href="?">Chat Estacionamiento</a>
-    </nav>
 </head>
-
 <body class="parking-app">
-    <!-- The core Firebase JS SDK is always required and must be listed first -->
-    <script src="https://www.gstatic.com/firebasejs/8.2.1/firebase-app.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/8.2.1/firebase-database.js"></script>
-    <script src="firebase.config.js"></script>
-    <script>
-        var nombre = <?php echo json_encode($usuario, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP); ?>;
-        var mensajesRef = null;
-        if (window.firebaseConfig) {
-            firebase.initializeApp(window.firebaseConfig);
-            mensajesRef = firebase.database().ref("clientes/<?php echo (int) $clienteId; ?>/mensajes");
-        }
-    </script>
-
-
-    <!-- formulario para enviar el mensaje-->
-    <!-- create a form to send message -->
-    <br>
-    <div align="center">
-        <a class="btn btn-info" href="../index.php">Regresar</a>
-    </div><br>
-    <!-- create a list -->
-    <div align="center">
-        <div class="col-lg-6 col-sm-12 form-group w-50">
-            <div id="chat-status" class="text-muted mb-2"></div>
-            <ul id="mensajes"></ul>
-        </div>
-    </div>
-    <div align="center">
-        <div class="col-lg-6 col-sm-12 form-group w-50">
-            <form onsubmit="return enviarMensaje();">
-                <input class="form-control" id="mensaje" placeholder="Escribe un mensaje" autocomplete="off" required><br>
-                <input type="submit" class="btn btn-warning">
+    <nav class="navbar navbar-dark parking-navbar justify-content-between">
+        <span class="navbar-brand text-white">Chat de ayuda - <?php echo h($cliente["nombre"]); ?></span>
+        <a class="btn btn-outline-light" href="../index.php">Regresar</a>
+    </nav>
+    <div class="container-fluid p-3">
+        <?php if ($soloLectura) { ?>
+            <form method="GET" action="index.php" class="form-inline mb-3">
+                <label class="mr-2 me-2" for="cliente">Cliente</label>
+                <select class="form-control form-select w-auto" name="cliente" id="cliente" onchange="this.form.submit()">
+                    <?php foreach ($clientes as $c) { ?>
+                        <option value="<?php echo (int) $c["id"]; ?>" <?php echo (int) $c["id"] === $clienteId ? "selected" : ""; ?>><?php echo h($c["nombre"]); ?></option>
+                    <?php } ?>
+                </select>
+                <span class="ml-2 ms-2 text-muted">Solo lectura</span>
             </form>
+        <?php } ?>
+        <p class="text-muted small">Enlace de ayuda para los clientes finales: <code><?php echo h($enlace); ?></code></p>
+        <div id="chat-personal" class="row"
+             data-api="api.php"
+             data-csrf="<?php echo h(csrf_token()); ?>"
+             data-cliente="<?php echo (int) $clienteId; ?>"
+             data-lectura="<?php echo $soloLectura ? "1" : "0"; ?>">
+            <div class="col-md-4 mb-3">
+                <div class="card parking-card">
+                    <div class="card-body">
+                        <h5>Conversaciones</h5>
+                        <div id="bandeja" class="list-group"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-8 mb-3">
+                <div class="card parking-card">
+                    <div class="card-body">
+                        <h5 id="titulo-conv">Selecciona una conversacion</h5>
+                        <div id="mensajes" class="mb-3" style="max-height: 50vh; overflow-y: auto;"></div>
+                        <div id="aviso" class="text-muted small mb-2"></div>
+                        <?php if (!$soloLectura) { ?>
+                            <form id="form-responder" style="display:none;">
+                                <div class="form-group mb-3">
+                                    <textarea class="form-control" id="respuesta" rows="3" maxlength="1000" required></textarea>
+                                </div>
+                                <button class="btn btn-parking" type="submit">Responder</button>
+                                <button class="btn btn-outline-danger" type="button" id="cerrar">Cerrar conversacion</button>
+                            </form>
+                        <?php } ?>
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
-    <script>
-        if (!mensajesRef) {
-            document.getElementById("chat-status").innerText = "Chat no configurado.";
-        } else {
-            // Escapa texto antes de armar HTML (E4).
-            function esc(valor) {
-                return String(valor === undefined || valor === null ? "" : valor)
-                    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
-                    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
-            }
-
-            mensajesRef.on("child_added", function(snapshot) {
-                var html = "";
-
-                if (snapshot.val().remitente == nombre) {
-                    html += "<li style='background: #e4ffcc;' align='right' id='mensaje-" + esc(snapshot.key) + "'>";
-                    html += "<button class='btn btn-outline-danger' data-id='" + esc(snapshot.key) + "' onclick='borrarMensaje(this);'> ";
-                    html += "Borrar";
-                    html += "</button> ";
-                } else {
-                    html += "<li style='background: #f1eae0;' align='left' id='mensaje-" + esc(snapshot.key) + "'>";
-                }
-                html += "<b>" + esc(snapshot.val().remitente) + "</b>: " + esc(snapshot.val().mensaje);
-                html += "</li><br>";
-
-                document.getElementById("mensajes").innerHTML += html;
-            });
-
-            mensajesRef.on("child_removed", function(snapshot) {
-                document.getElementById("mensaje-" + snapshot.key).innerHTML = "Este mensaje fue eliminado";
-            });
-        }
-
-        function borrarMensaje(self) {
-            if (!mensajesRef) {
-                return;
-            }
-            // get message ID
-            var mensajeId = self.getAttribute("data-id");
-            // delete message
-            mensajesRef.child(mensajeId).remove();
-        }
-
-        function enviarMensaje() {
-            if (!mensajesRef) {
-                return false;
-            }
-            // get message
-            var mensaje = document.getElementById("mensaje").value;
-
-            // save in database
-            mensajesRef.push().set({
-                "remitente": nombre,
-                "mensaje": mensaje
-            });
-            document.getElementById("mensaje").value = "";
-            // prevent form from submitting
-            return false;
-        }
-    </script>
+    <script src="../assets/chat_personal.js"></script>
 </body>
-
 </html>

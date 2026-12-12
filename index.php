@@ -138,10 +138,10 @@ if (isset($_POST['add'])) {
                     </div>
                 <?php
                 }
-                if (can("chat.ver")) {
+                if (can("chat.atender")) {
                 ?>
                     <div class="col">
-                        <a class="btn btn-primary" href="chat/index.php">Chat grupal</a>
+                        <a class="btn btn-primary" href="chat/index.php">Chat de ayuda</a>
                     </div>
                 <?php
                 }

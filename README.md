@@ -10,7 +10,7 @@ El proyecto permite registrar usuarios, vehiculos, cajones, resguardos, reservac
 - MySQL
 - Bootstrap en vistas existentes
 - FPDF para reportes PDF
-- Firebase Realtime Database para chat
+- Chat de ayuda propio sobre MySQL (sin servicios de terceros)
 
 ## Modulos Principales
 
@@ -37,7 +37,9 @@ DB_PASSWORD=tu-clave
 
 Para desarrollo local tambien puedes crear `config.local.php` tomando como base `config.local.example.php`. Ese archivo esta ignorado por Git.
 
-Para el chat, crea `chat/firebase.config.js` a partir de `chat/firebase.config.example.js`. Tambien esta ignorado por Git.
+Para el chat de ayuda agrega `APP_SECRET` (cadena aleatoria de 32 caracteres o mas) en `config.local.php` o como variable de entorno. Se usa para guardar las IP solo como HMAC. Ejecuta tambien `database/migrations/2026_12_12_chat_ayuda.sql` (respaldo antes).
+
+El cliente final abre `ayuda.php?c=<slug del cliente>` (sin login); el personal con permiso `chat.atender` responde desde `chat/index.php`.
 
 ## Base de Datos
 
@@ -68,4 +70,4 @@ El esquema incluye `clientes`, permisos dinamicos, horarios por usuario, aislami
 
 ## Nota de Mantenimiento
 
-Antes de rentarlo en produccion, revisa reglas de Firebase, certificados HTTPS, respaldos automaticos, rotacion de contrasenas y politicas de retencion de bitacora.
+Antes de rentarlo en produccion, revisa certificados HTTPS, respaldos automaticos, rotacion de contrasenas y politicas de retencion de bitacora.

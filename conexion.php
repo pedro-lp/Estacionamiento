@@ -1,5 +1,6 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) {
+// Las paginas publicas (chat de ayuda) definen esta constante para no abrir sesion.
+if (!defined("ESTACIONAMIENTO_SIN_SESION") && session_status() === PHP_SESSION_NONE) {
     $esHttps = (!empty($_SERVER["HTTPS"]) && $_SERVER["HTTPS"] !== "off")
         || (($_SERVER["HTTP_X_FORWARDED_PROTO"] ?? "") === "https");
     ini_set("session.use_strict_mode", "1");
@@ -35,6 +36,19 @@ mysqli_set_charset($conexion, "utf8mb4");
 
 if (!defined('ESTACIONAMIENTO_HELPERS_LOADED')) {
 define('ESTACIONAMIENTO_HELPERS_LOADED', true);
+
+// Lee un valor de configuracion: variable de entorno o config.local.php.
+function config_value(string $key, $default = null)
+{
+    global $localConfig;
+
+    $env = getenv($key);
+    if ($env !== false && $env !== "") {
+        return $env;
+    }
+
+    return $localConfig[$key] ?? $default;
+}
 
 function db_query(string $sql, string $types = "", ...$params)
 {
