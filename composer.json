@@ -1,0 +1,12 @@
+{
+    "name": "pedro-lp/estacionamiento",
+    "description": "Sistema web en PHP para administrar estacionamientos por cliente",
+    "type": "project",
+    "require": {
+        "php": ">=7.4",
+        "setasign/fpdf": "^1.8"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

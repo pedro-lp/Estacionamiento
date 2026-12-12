@@ -4,3 +4,6 @@ config.local.php
 README.md
 img/
 .map
+vendor/
+respaldos/*
+!respaldos/README.md

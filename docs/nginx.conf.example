@@ -1,0 +1,54 @@
+# Ejemplo de configuracion de nginx para Estacionamiento. NO se aplica solo: Pedro lo revisa y lo instala.
+# Ajusta server_name, rutas del certificado, la ruta del proyecto y el socket de PHP-FPM.
+# El root es la carpeta public/: conexion.php, config.local.php, database.sql, migrations/, database/, bin/,
+# vendor/ y composer.* quedan fuera de la web.
+
+server {
+    listen 80;
+    server_name estacionamiento.example.com;
+    return 301 https://$host$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name estacionamiento.example.com;
+
+    ssl_certificate     /etc/letsencrypt/live/estacionamiento.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/estacionamiento.example.com/privkey.pem;
+
+    root /var/www/estacionamiento/public;
+    index index.php;
+
+    client_max_body_size 5m;
+
+    add_header X-Frame-Options "DENY" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "same-origin" always;
+
+    # Archivos y carpetas ocultos (.git, .env, .htaccess...). Se deja pasar .well-known para el certificado.
+    location ~ /\.(?!well-known) {
+        deny all;
+        return 404;
+    }
+
+    # Nada se interpreta como PHP dentro de img/ (ahi se guardan fotos subidas).
+    location ^~ /img/ {
+        location ~ \.php$ {
+            return 404;
+        }
+    }
+
+    # Archivos estaticos o 404; no se cae a index.php con rutas inexistentes.
+    location / {
+        try_files $uri $uri/ =404;
+    }
+
+    location ~ \.php$ {
+        try_files $uri =404;
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        fastcgi_param HTTPS on;
+        fastcgi_pass unix:/run/php/php8.5-fpm.sock;
+    }
+}

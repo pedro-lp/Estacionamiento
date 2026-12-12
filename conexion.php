@@ -15,6 +15,12 @@ if (!defined("ESTACIONAMIENTO_SIN_SESION") && session_status() === PHP_SESSION_N
     session_start();
 }
 
+// Dependencias de Composer (FPDF). vendor/ no se versiona: se instala con composer install.
+$autoloadPath = __DIR__ . "/vendor/autoload.php";
+if (is_file($autoloadPath)) {
+    require_once $autoloadPath;
+}
+
 $localConfig = [];
 $localConfigPath = __DIR__ . "/config.local.php";
 if (is_file($localConfigPath)) {
