@@ -349,6 +349,16 @@ function audit_log(string $accion, string $entidad = "", $entidadId = null, stri
     }
 }
 
+// Guarda el hash de la clave. Si la columna aun es corta (falta la migracion password_255) no se rompe el login.
+function save_password_hash(int $userId, string $clave): void
+{
+    try {
+        db_query("UPDATE usuarios SET password = ? WHERE id = ?", "si", password_hash($clave, PASSWORD_DEFAULT), $userId);
+    } catch (Throwable $e) {
+        error_log("No se pudo actualizar el hash de la clave: " . $e->getMessage());
+    }
+}
+
 function authenticate_user(string $usuario, string $clave): ?array
 {
     $user = db_one(
@@ -374,14 +384,18 @@ function authenticate_user(string $usuario, string $clave): ?array
 
     // Valor reconocido como hash: solo se acepta con password_verify, nunca el hash como clave.
     if (!empty($info["algo"])) {
-        return password_verify($clave, $storedPassword) ? $user : null;
+        if (!password_verify($clave, $storedPassword)) {
+            return null;
+        }
+        if (password_needs_rehash($storedPassword, PASSWORD_DEFAULT)) {
+            save_password_hash((int) $user["id"], $clave);
+        }
+        return $user;
     }
 
     // Compatibilidad temporal con cuentas antiguas guardadas en texto plano.
     if ($storedPassword !== "" && hash_equals($storedPassword, $clave)) {
-        $hash = password_hash($clave, PASSWORD_DEFAULT);
-        db_query("UPDATE usuarios SET password = ? WHERE id = ?", "si", $hash, (int) $user['id']);
-        $user['password'] = $hash;
+        save_password_hash((int) $user["id"], $clave);
         return $user;
     }
 
