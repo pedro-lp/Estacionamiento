@@ -1,6 +1,24 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) {
+// Las paginas publicas (chat de ayuda) definen esta constante para no abrir sesion.
+if (!defined("ESTACIONAMIENTO_SIN_SESION") && session_status() === PHP_SESSION_NONE) {
+    $esHttps = (!empty($_SERVER["HTTPS"]) && $_SERVER["HTTPS"] !== "off")
+        || (($_SERVER["HTTP_X_FORWARDED_PROTO"] ?? "") === "https");
+    ini_set("session.use_strict_mode", "1");
+    ini_set("session.use_only_cookies", "1");
+    session_set_cookie_params([
+        "lifetime" => 0,
+        "path" => "/",
+        "secure" => $esHttps,
+        "httponly" => true,
+        "samesite" => "Lax",
+    ]);
     session_start();
+}
+
+// Dependencias de Composer (FPDF). vendor/ no se versiona: se instala con composer install.
+$autoloadPath = __DIR__ . "/vendor/autoload.php";
+if (is_file($autoloadPath)) {
+    require_once $autoloadPath;
 }
 
 $localConfig = [];
@@ -24,6 +42,19 @@ mysqli_set_charset($conexion, "utf8mb4");
 
 if (!defined('ESTACIONAMIENTO_HELPERS_LOADED')) {
 define('ESTACIONAMIENTO_HELPERS_LOADED', true);
+
+// Lee un valor de configuracion: variable de entorno o config.local.php.
+function config_value(string $key, $default = null)
+{
+    global $localConfig;
+
+    $env = getenv($key);
+    if ($env !== false && $env !== "") {
+        return $env;
+    }
+
+    return $localConfig[$key] ?? $default;
+}
 
 function db_query(string $sql, string $types = "", ...$params)
 {
@@ -86,7 +117,27 @@ function clean_role($value): int
 {
     $role = (int) $value;
     $exists = db_one("SELECT rol_id FROM roles WHERE rol_id = ? AND activo = 1", "i", $role);
-    return $exists ? $role : 4;
+    return $exists ? $role : lowest_role_id();
+}
+
+// Rol activo no administrador con menos permisos: el que reciben las cuentas nuevas por omision.
+function lowest_role_id(): int
+{
+    $row = db_one(
+        "SELECT r.rol_id
+           FROM roles r
+          WHERE r.activo = 1 AND r.es_admin_general = 0
+          ORDER BY (SELECT COUNT(*) FROM rol_permisos rp WHERE rp.rol_id = r.rol_id) ASC, r.rol_id DESC
+          LIMIT 1"
+    );
+    return $row ? (int) $row["rol_id"] : 4;
+}
+
+// Convierte texto UTF-8 a la codificacion que espera FPDF.
+function pdf_text($value): string
+{
+    $out = @iconv("UTF-8", "windows-1252//TRANSLIT", (string) $value);
+    return $out === false ? "" : $out;
 }
 
 function clean_tamano(string $value): string
@@ -151,6 +202,9 @@ function user_is_within_schedule(?string $inicio, ?string $fin): bool
 
 function set_login_session(array $user): void
 {
+    // Evita fijacion de sesion y entrega un token CSRF nuevo al entrar.
+    session_regenerate_id(true);
+    $_SESSION["csrf_token"] = bin2hex(random_bytes(32));
     $_SESSION["usuario_id"] = (int) $user["id"];
     $_SESSION["usuario"] = $user["Usuario"];
     $_SESSION["rol"] = (int) $user["rol_id"];
@@ -301,6 +355,16 @@ function audit_log(string $accion, string $entidad = "", $entidadId = null, stri
     }
 }
 
+// Guarda el hash de la clave. Si la columna aun es corta (falta la migracion password_255) no se rompe el login.
+function save_password_hash(int $userId, string $clave): void
+{
+    try {
+        db_query("UPDATE usuarios SET password = ? WHERE id = ?", "si", password_hash($clave, PASSWORD_DEFAULT), $userId);
+    } catch (Throwable $e) {
+        error_log("No se pudo actualizar el hash de la clave: " . $e->getMessage());
+    }
+}
+
 function authenticate_user(string $usuario, string $clave): ?array
 {
     $user = db_one(
@@ -322,15 +386,22 @@ function authenticate_user(string $usuario, string $clave): ?array
     }
 
     $storedPassword = (string) $user['password'];
-    if (password_verify($clave, $storedPassword)) {
+    $info = password_get_info($storedPassword);
+
+    // Valor reconocido como hash: solo se acepta con password_verify, nunca el hash como clave.
+    if (!empty($info["algo"])) {
+        if (!password_verify($clave, $storedPassword)) {
+            return null;
+        }
+        if (password_needs_rehash($storedPassword, PASSWORD_DEFAULT)) {
+            save_password_hash((int) $user["id"], $clave);
+        }
         return $user;
     }
 
     // Compatibilidad temporal con cuentas antiguas guardadas en texto plano.
-    if (hash_equals($storedPassword, $clave)) {
-        $hash = password_hash($clave, PASSWORD_DEFAULT);
-        db_query("UPDATE usuarios SET password = ? WHERE id = ?", "si", $hash, (int) $user['id']);
-        $user['password'] = $hash;
+    if ($storedPassword !== "" && hash_equals($storedPassword, $clave)) {
+        save_password_hash((int) $user["id"], $clave);
         return $user;
     }
 

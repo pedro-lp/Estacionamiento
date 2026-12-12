@@ -1,7 +1,9 @@
 config.local.php
-chat/firebase.config.js
 *.txt
 .DS_Store
 README.md
 img/
 .map
+vendor/
+respaldos/*
+!respaldos/README.md
