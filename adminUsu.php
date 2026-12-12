@@ -122,7 +122,6 @@ if (isset($_POST["crear"])) {
             #se hace un while para obtener todos los datos
         while ($row = mysqli_fetch_array($result)) {
             $id = (int) $row[0];
-            $token = h(csrf_token());
             $horario = ($row['horario_inicio'] && $row['horario_fin']) ? $row['horario_inicio'] . ' - ' . $row['horario_fin'] : 'Siempre';
             echo "<tr>
 			<td>" . h($row['id']) . "</td>
@@ -136,7 +135,7 @@ if (isset($_POST["crear"])) {
                 echo "<a href='editUsu.php?id=$id' class='btn btn-outline-warning'>Editar</a> ";
             }
             if (can("usuarios.eliminar")) {
-                echo "<a href='elimUsu.php?id=$id&csrf_token=$token' class='btn btn-outline-danger'>Remover</a>";
+                echo "<form method='POST' action='elimUsu.php' class='d-inline'>" . csrf_field() . "<input type='hidden' name='id' value='$id'><button type='submit' class='btn btn-outline-danger'>Remover</button></form>";
             }
             echo "</td>
         </tr>

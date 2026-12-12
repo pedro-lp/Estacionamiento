@@ -14,7 +14,12 @@ $clienteId = active_client_id();
 if (isset($_POST['add'])) {
     verify_csrf();
     require_permission("cajones.editar");
-    $id = (int) $_SESSION['id'];
+    $id = clean_cajon_id($_POST['id'] ?? 0);
+    $cajon = $id ? db_one("SELECT id FROM cajon WHERE cliente_id = ? AND id = ?", "ii", $clienteId, $id) : null;
+    if (!$cajon) {
+        http_response_code(404);
+        exit("Cajon no encontrado");
+    }
     $area = clean_text($_POST['area'] ?? '', 10);
     $situacion = in_array($_POST['situacion'] ?? '', ['disponible', 'ocupado', 'reservado'], true) ? $_POST['situacion'] : 'disponible';
     db_query("UPDATE cajon SET area = ?, situacion = ? WHERE cliente_id = ? AND id = ?", "ssii", $area, $situacion, $clienteId, $id);
@@ -42,9 +47,12 @@ if (isset($_POST['add'])) {
             <h4>Gestionar Estacionamiento</h4>
         </a>
         <!-- boton para cerrar la sesion -->
-        <a class="navbar-brand text-white" href="logout.php">
-            <h6>Cerrar Sesion</h6>
-        </a>
+        <form method="POST" action="logout.php" class="form-inline my-0">
+            <?php echo csrf_field(); ?>
+            <button type="submit" class="navbar-brand text-white btn btn-link border-0 p-0">
+                <h6 class="mb-0">Cerrar Sesion</h6>
+            </button>
+        </form>
     </nav>
 </head>
 

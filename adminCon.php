@@ -51,7 +51,6 @@ require_permission("vehiculos.ver");
             #se hace un while para obtener todos los datos
         while ($row = mysqli_fetch_array($result)) {
             $id = (int) $row[0];
-            $token = h(csrf_token());
             echo "<tr>
 			<td>" . h($row[0]) . "</td>
             <td>" . h($row['marca']) . "</td>
@@ -66,7 +65,7 @@ require_permission("vehiculos.ver");
                 echo "<a href='editarCon.php?id=$id' class='btn btn-outline-warning'>Editar</a> ";
             }
             if (can("vehiculos.eliminar")) {
-                echo "<a href='elimCon.php?id=$id&csrf_token=$token' class='btn btn-outline-danger'>Remover</a>";
+                echo "<form method='POST' action='elimCon.php' class='d-inline'>" . csrf_field() . "<input type='hidden' name='id' value='$id'><button type='submit' class='btn btn-outline-danger'>Remover</button></form>";
             }
             echo "</td>
         </tr>

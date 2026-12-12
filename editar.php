@@ -6,8 +6,7 @@
 include("conexion.php");
 require_permission("cajones.editar");
 #se asignan variables
-$id = (int) $_REQUEST['id'];
-$_SESSION['id'] = $id;
+$id = clean_cajon_id($_GET['id'] ?? 0);
 #se hace un select
 $mostrar = db_one("SELECT * FROM cajon WHERE cliente_id = ? AND id = ?", "ii", active_client_id(), $id);
 #verifica que no este vacio
@@ -19,7 +18,8 @@ if ($mostrar != null) {
     $_SESSION['situacion'] = $situacion;
 } else {
     #imprime mensaje de error
-    echo ("no se encontro el id");
+    http_response_code(404);
+    exit("no se encontro el id");
 }
 ?>
 
@@ -55,7 +55,8 @@ if ($mostrar != null) {
             <form action="index.php" method="POST">
                 <?php echo csrf_field(); ?>
                 <div class="form-group">
-                    ID:<input type="text" name="id" value="<?php echo h($_SESSION['id']); ?>" class="form-control" disabled>
+                    ID:<input type="text" value="<?php echo (int) $id; ?>" class="form-control" disabled>
+                    <input type="hidden" name="id" value="<?php echo (int) $id; ?>">
                 </div>
                 <!-- select de area -->
                 <div class="form-group">
