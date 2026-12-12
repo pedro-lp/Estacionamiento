@@ -33,9 +33,8 @@ if (isset($_POST['add'])) {
 
 <head>
     <!-- Bootstrap CSS -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.5.3/dist/css/bootstrap.min.css" integrity="sha384-TX8t27EcRE3e/ihU7zmQxVncDAy5uIKz4rEkgIXeMed4M0jlfIDPvg6uqKI2xXr2" crossorigin="anonymous">
+    <link rel="stylesheet" href="assets/vendor/bootstrap/bootstrap.min.css">
     <link rel="stylesheet" href="assets/app.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/2.9.4/Chart.js"></script>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <nav class="navbar navbar-dark parking-navbar justify-content-between">
@@ -47,7 +46,7 @@ if (isset($_POST['add'])) {
             <h4>Gestionar Estacionamiento</h4>
         </a>
         <!-- boton para cerrar la sesion -->
-        <form method="POST" action="logout.php" class="form-inline my-0">
+        <form method="POST" action="logout.php" class="d-flex flex-wrap align-items-center my-0">
             <?php echo csrf_field(); ?>
             <button type="submit" class="navbar-brand text-white btn btn-link border-0 p-0">
                 <h6 class="mb-0">Cerrar Sesion</h6>
@@ -64,16 +63,14 @@ if (isset($_POST['add'])) {
             <?php if (isset($_SESSION['message'])) { ?>
                 <div class="alert alert-<?= $_SESSION['message_type']; ?> alert-dismissible fade show" role="alert">
                     <?= $_SESSION['message'] ?>
-                    <button type="button" class="close" data-dismiss="alert" aria-label="Close">
-                        <span aria-hidden="true">&times;</span>
-                    </button>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                 </div>
             <?php unset($_SESSION['message'], $_SESSION['message_type']);
             } ?>
             <?php if (is_general_admin()) { ?>
-                <form class="form-inline justify-content-center mb-3" method="GET" action="index.php">
-                    <label class="mr-2" for="cliente_id">Cliente activo</label>
-                    <select class="custom-select mr-2" name="cliente_id" id="cliente_id">
+                <form class="d-flex flex-wrap align-items-center justify-content-center mb-3" method="GET" action="index.php">
+                    <label class="me-2" for="cliente_id">Cliente activo</label>
+                    <select class="form-select w-auto me-2" name="cliente_id" id="cliente_id">
                         <?php foreach (db_all("SELECT id, nombre FROM clientes WHERE activo = 1 ORDER BY nombre") as $cliente) { ?>
                             <option value="<?php echo (int) $cliente["id"]; ?>" <?php echo (int) $cliente["id"] === $clienteId ? "selected" : ""; ?>>
                                 <?php echo h($cliente["nombre"]); ?>
@@ -177,7 +174,7 @@ if (isset($_POST['add'])) {
         <div>
             <!-- tabla donde se muestran los cajones del estacionamiento -->
             <table class="table table-parking">
-                <thead class="thead-dark text-center">
+                <thead class="table-dark text-center">
                     <th colspan="8">Estado de los Cajones</th>
                 </thead>
                 <tbody>
@@ -268,9 +265,7 @@ if (isset($_POST['add'])) {
         ?>
     </div>
     <!-- JavaScript Script-->
-    <script src="https://code.jquery.com/jquery-3.5.1.slim.min.js" integrity="sha384-DfXdz2htPH0lsSSs5nCTpuj/zy4C+OGpamoFVy38MVBnE+IbbVYUew+OrCXaRkfj" crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.5.3/dist/js/bootstrap.min.js" integrity="sha384-w1Q4orYjBQndcko6MimVbzY0tgp4pWB4lZ7lr30WKz0vr/aWKhXdBNmNb5D92v7s" crossorigin="anonymous"></script>
-    <script src="https://cdn.jsdelivr.net/npm/popper.js@1.16.1/dist/umd/popper.min.js" integrity="sha384-9/reFTGAW83EW2RDu2S0VKaIzap3H66lZH81PoYlFhbGU+6BZp6G7niu735Sk7lN" crossorigin="anonymous"></script>
+    <script src="assets/vendor/bootstrap/bootstrap.bundle.min.js"></script>
 </body>
 
 </html>

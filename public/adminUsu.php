@@ -39,7 +39,7 @@ if (isset($_POST["crear"])) {
 <html lang="es">
 <!-- cabecera de la paguina web -->
 <head>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.5.3/dist/css/bootstrap.min.css" integrity="sha384-TX8t27EcRE3e/ihU7zmQxVncDAy5uIKz4rEkgIXeMed4M0jlfIDPvg6uqKI2xXr2" crossorigin="anonymous">
+    <link rel="stylesheet" href="assets/vendor/bootstrap/bootstrap.min.css">
     <link rel="stylesheet" href="assets/app.css">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -59,16 +59,16 @@ if (isset($_POST["crear"])) {
         <?php if (can("usuarios.crear")) { ?>
             <form class="card parking-card p-4 mb-4" method="POST" action="adminUsu.php">
                 <?php echo csrf_field(); ?>
-                <div class="form-row">
-                    <div class="form-group col-md-4">
+                <div class="row g-2">
+                    <div class="mb-3 col-md-4">
                         <label for="usuario">Usuario</label>
                         <input class="form-control" name="usuario" id="usuario" required>
                     </div>
-                    <div class="form-group col-md-4">
+                    <div class="mb-3 col-md-4">
                         <label for="clave">Contrasena</label>
                         <input class="form-control" type="password" name="clave" id="clave" required>
                     </div>
-                    <div class="form-group col-md-4">
+                    <div class="mb-3 col-md-4">
                         <label for="rol">Rol</label>
                         <select class="form-control" name="rol" id="rol">
                             <?php foreach (db_all("SELECT rol_id, nombre FROM roles WHERE activo = 1 ORDER BY rol_id") as $rolRow) { ?>
@@ -76,7 +76,7 @@ if (isset($_POST["crear"])) {
                             <?php } ?>
                         </select>
                     </div>
-                    <div class="form-group col-md-4">
+                    <div class="mb-3 col-md-4">
                         <label for="cliente_id">Cliente</label>
                         <select class="form-control" name="cliente_id" id="cliente_id" <?php echo is_general_admin() ? "" : "disabled"; ?>>
                             <?php foreach (db_all("SELECT id, nombre FROM clientes WHERE activo = 1 ORDER BY nombre") as $cliente) { ?>
@@ -84,11 +84,11 @@ if (isset($_POST["crear"])) {
                             <?php } ?>
                         </select>
                     </div>
-                    <div class="form-group col-md-4">
+                    <div class="mb-3 col-md-4">
                         <label for="horario_inicio">Horario inicio</label>
                         <input class="form-control" type="time" name="horario_inicio" id="horario_inicio">
                     </div>
-                    <div class="form-group col-md-4">
+                    <div class="mb-3 col-md-4">
                         <label for="horario_fin">Horario fin</label>
                         <input class="form-control" type="time" name="horario_fin" id="horario_fin">
                     </div>
@@ -108,7 +108,7 @@ if (isset($_POST["crear"])) {
         #se imprime la tabla
         echo "        
         <table class='table'>
-        <thead class='thead-dark'>
+        <thead class='table-dark'>
             <th scope='col' colspan='7'>Tabla General</th>
         </thead>
         <tbody>

@@ -17,15 +17,14 @@ $clienteId = active_client_id();
     <!-- titulo de la pagina-->
     <title>Resguardar Vehiculo</title>
     <!-- Bootstrap CSS -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.5.3/dist/css/bootstrap.min.css" integrity="sha384-TX8t27EcRE3e/ihU7zmQxVncDAy5uIKz4rEkgIXeMed4M0jlfIDPvg6uqKI2xXr2" crossorigin="anonymous">
+    <link rel="stylesheet" href="assets/vendor/bootstrap/bootstrap.min.css">
     <link rel="stylesheet" href="assets/app.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/2.9.4/Chart.js"></script>
 
     <nav class="navbar navbar-dark parking-navbar justify-content-between">
         <a class="navbar-brand text-white" href="?">Resguardar Vehiculo</a>
         <!-- Search form
-        <form class="form-inline d-flex justify-content-center md-form form-sm" action="index.php" method="POST">
-            <input class="form-control form-control-sm mr-3 w-75" type="text" placeholder="buscar ID" name="buscar" id="buscar" aria-label="Search">
+        <form class="d-flex flex-wrap align-items-center justify-content-center md-form form-sm" action="index.php" method="POST">
+            <input class="form-control form-control-sm me-3 w-75" type="text" placeholder="buscar ID" name="buscar" id="buscar" aria-label="Search">
             <i class="fas fa-search" aria-hidden="true"></i>
         </form> -->
     </nav>
@@ -41,9 +40,7 @@ $clienteId = active_client_id();
             <?php if (isset($_SESSION['message'])) { ?>
                 <div class="alert alert-<?= $_SESSION['message_type']; ?> alert-dismissible fade show" role="alert">
                     <?= $_SESSION['message'] ?>
-                    <button type="button" class="close" data-dismiss="alert" aria-label="Close">
-                        <span aria-hidden="true">&times;</span>
-                    </button>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                 </div>
             <?php unset($_SESSION['message'], $_SESSION['message_type']);
             } ?>
@@ -51,7 +48,7 @@ $clienteId = active_client_id();
             <!-- formulario que verifica la existencia de la placa -->
             <form action="resguardar.php" method="POST">
                 <?php echo csrf_field(); ?>
-                <div class="form-group w-50">
+                <div class="mb-3 w-50">
                     placas:<input type="text" name="placas" id="placas" class="form-control" required>
                 </div>
                 <a class="btn btn-warning" href="index.php">regresar</a>
@@ -63,9 +60,9 @@ $clienteId = active_client_id();
                     <?php echo csrf_field(); ?>
                     <div class="row">
                         <input type="hidden" name="placas" class="form-control" value="<?php echo h($_SESSION['placas'] ?? ''); ?>" required>
-                        <div class="col-lg-6 col-sm-12 form-group">
+                        <div class="col-lg-6 col-sm-12 mb-3">
                             <!-- imprime los cajones que estan disponibles -->
-                            id cajon:<select class="custom-select" name="id_cajon">
+                            id cajon:<select class="form-select" name="id_cajon">
                                 <option value="" disabled="disabled">---Disponibles---</option>
                                 <?php
                                 $cajones = db_all("SELECT * FROM cajon WHERE cliente_id = ? AND situacion = 'disponible'", "i", $clienteId);
@@ -80,14 +77,14 @@ $clienteId = active_client_id();
                                 ?>
                             </select>
                         </div>
-                        <div class="col-lg-6 col-sm-12 form-group">
+                        <div class="col-lg-6 col-sm-12 mb-3">
                             fecha:<input type="text" name="fecha" id="fecha" class="form-control" value="<?php date_default_timezone_set('America/Monterrey');
                                                                                                             echo date("d-m-Y"); ?>" readonly>
                         </div>
-                        <div class="col-lg-6 col-sm-12 form-group">
+                        <div class="col-lg-6 col-sm-12 mb-3">
                             hora llegada:<input type="text" name="hora_llegada" id="hora_llegada" class="form-control" value="<?php echo date("H:i:s"); ?>" readonly>
                         </div>
-                        <div class="col-lg-6 col-sm-12 form-group">
+                        <div class="col-lg-6 col-sm-12 mb-3">
                             Servicio de lavado de auto
                             <select class="form-control" name="lavado" id="lavado">
                                 <option value="0">No</option>
@@ -95,7 +92,7 @@ $clienteId = active_client_id();
                             </select>
                         </div>
                         <!-- se hace un div de tipo columna -->
-                        <div class="col-lg-4 col-sm-12 form-group"><br>
+                        <div class="col-lg-4 col-sm-12 mb-3"><br>
                             selecciona una foto:<input type="file" name="foto" id="foto" class="custom-file" accept="image/png, .jpeg, .jpg, image/gif">
                         </div>
                     </div>
@@ -176,7 +173,7 @@ if (isset($_POST['verificar'])) {
 
 
     //mysqli_close($conexion);
-    //<div class="col-lg-6 col-sm-12 form-group">
+    //<div class="col-lg-6 col-sm-12 mb-3">
     //hora salida:<input type="time" name="hora_salida" class="form-control" required>
     //</div>
 

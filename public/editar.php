@@ -30,9 +30,8 @@ if ($mostrar != null) {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Registrar Vehiculo</title>
     <!-- Bootstrap CSS -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.5.3/dist/css/bootstrap.min.css" integrity="sha384-TX8t27EcRE3e/ihU7zmQxVncDAy5uIKz4rEkgIXeMed4M0jlfIDPvg6uqKI2xXr2" crossorigin="anonymous">
+    <link rel="stylesheet" href="assets/vendor/bootstrap/bootstrap.min.css">
     <link rel="stylesheet" href="assets/app.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/2.9.4/Chart.js"></script>
     <nav class="navbar navbar-dark parking-navbar justify-content-between">
         <a class="navbar-brand text-white" href="?">Registrar Vehiculo</a>
     </nav>
@@ -45,23 +44,21 @@ if ($mostrar != null) {
             <?php if (isset($_SESSION['message'])) { ?>
                 <div class="alert alert-<?= $_SESSION['message_type']; ?> alert-dismissible fade show" role="alert">
                     <?= $_SESSION['message'] ?>
-                    <button type="button" class="close" data-dismiss="alert" aria-label="Close">
-                        <span aria-hidden="true">&times;</span>
-                    </button>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                 </div>
             <?php unset($_SESSION['message'], $_SESSION['message_type']);
             } ?>
             <!-- Formulario de la pagina que debe ser rellenado con los nuevos datos-->
             <form action="index.php" method="POST">
                 <?php echo csrf_field(); ?>
-                <div class="form-group">
+                <div class="mb-3">
                     ID:<input type="text" value="<?php echo (int) $id; ?>" class="form-control" disabled>
                     <input type="hidden" name="id" value="<?php echo (int) $id; ?>">
                 </div>
                 <!-- select de area -->
-                <div class="form-group">
+                <div class="mb-3">
                     <label class="input-group-text" for="area">Area: </label>
-                    <select name="area" id="area" class="custom-select">
+                    <select name="area" id="area" class="form-select">
                         <option value="<?php echo h(chop($area)); ?>"><?php echo h(chop($area)); ?></option>
                         <?php if (chop($area) == "10m2") { ?>
                             <option value="15m2">15m2</option>
@@ -71,9 +68,9 @@ if ($mostrar != null) {
                     </select>
                 </div>
                 <!-- select de situacion -->
-                <div class="form-group">
+                <div class="mb-3">
                     <label class="input-group-text" for="situacion">Situacion: </label>
-                    <select name="situacion" id="situacion" class="custom-select">
+                    <select name="situacion" id="situacion" class="form-select">
                         <option value="<?php echo h(chop($situacion)); ?>"><?php echo h(chop($situacion)); ?></option>
                         <?php if (chop($situacion) == "ocupado") { ?>
                             <option value="disponible">disponible</option>

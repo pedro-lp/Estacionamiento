@@ -24,9 +24,8 @@ if (isset($_POST['agregar'])) {
     <!-- titulo de la pagina-->
     <title>Administrar Automoviles</title>
     <!-- Bootstrap CSS -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.5.3/dist/css/bootstrap.min.css" integrity="sha384-TX8t27EcRE3e/ihU7zmQxVncDAy5uIKz4rEkgIXeMed4M0jlfIDPvg6uqKI2xXr2" crossorigin="anonymous">
+    <link rel="stylesheet" href="assets/vendor/bootstrap/bootstrap.min.css">
     <link rel="stylesheet" href="assets/app.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/2.9.4/Chart.js"></script>
 
     <nav class="navbar navbar-dark parking-navbar justify-content-between">
         <a class="navbar-brand text-white" href="?">Gestionar Estacionamiento</a>
@@ -41,10 +40,10 @@ if (isset($_POST['agregar'])) {
         <div align="center">
             <h3>historial de ocupación por cajón</h3>
             <div class="w-50">
-                <div class="col-lg-6 col-sm-12 form-group">
+                <div class="col-lg-6 col-sm-12 mb-3">
                     Primer dia:<input type="datetime-local" name="fecInicio" id="fecInicio" class="form-control">
                 </div>
-                <div class="col-lg-6 col-sm-12 form-group">
+                <div class="col-lg-6 col-sm-12 mb-3">
                     Ultimo dia:<input type="datetime-local" name="fecFin" id="fecFin" class="form-control">
                 </div>
                 <!-- boton regresar -->

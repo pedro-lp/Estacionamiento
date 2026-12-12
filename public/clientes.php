@@ -44,7 +44,7 @@ $clientes = db_all("SELECT * FROM clientes ORDER BY nombre");
 ?>
 <html lang="es">
 <head>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.5.3/dist/css/bootstrap.min.css" integrity="sha384-TX8t27EcRE3e/ihU7zmQxVncDAy5uIKz4rEkgIXeMed4M0jlfIDPvg6uqKI2xXr2" crossorigin="anonymous">
+    <link rel="stylesheet" href="assets/vendor/bootstrap/bootstrap.min.css">
     <link rel="stylesheet" href="assets/app.css">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -62,12 +62,12 @@ $clientes = db_all("SELECT * FROM clientes ORDER BY nombre");
         <?php if (can("clientes.crear")) { ?>
             <form class="card parking-card p-4 mb-4" method="POST" action="clientes.php">
                 <?php echo csrf_field(); ?>
-                <div class="form-row">
-                    <div class="form-group col-md-6">
+                <div class="row g-2">
+                    <div class="mb-3 col-md-6">
                         <label for="nombre">Nombre del cliente</label>
                         <input class="form-control" name="nombre" id="nombre" required>
                     </div>
-                    <div class="form-group col-md-6">
+                    <div class="mb-3 col-md-6">
                         <label for="slug">Identificador</label>
                         <input class="form-control" name="slug" id="slug" placeholder="se genera si lo dejas vacio">
                     </div>
@@ -77,7 +77,7 @@ $clientes = db_all("SELECT * FROM clientes ORDER BY nombre");
         <?php } ?>
 
         <table class="table bg-white">
-            <thead class="thead-dark">
+            <thead class="table-dark">
                 <tr>
                     <th>ID</th>
                     <th>Nombre</th>

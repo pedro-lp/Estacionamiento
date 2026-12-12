@@ -23,7 +23,7 @@ if (isset($_POST['enviar'])) {
 <!-- cabecera de la pagina web -->
 <head>
     <!-- importacion de bootstrap -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.5.3/dist/css/bootstrap.min.css" integrity="sha384-TX8t27EcRE3e/ihU7zmQxVncDAy5uIKz4rEkgIXeMed4M0jlfIDPvg6uqKI2xXr2" crossorigin="anonymous">
+    <link rel="stylesheet" href="assets/vendor/bootstrap/bootstrap.min.css">
     <link rel="stylesheet" href="assets/app.css">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -48,17 +48,17 @@ if (isset($_POST['enviar'])) {
                 <div class="card-body p-4">
                 <form action="login.php" method="post">
                     <?php echo csrf_field(); ?>
-                    <div class="form-group">
+                    <div class="mb-3">
                         <label for="usuario">Usuario</label><br>
                         <input class="form-control" type="text" name="usuario" id="usuario" placeholder="Ingresar Usuario" required>
                     </div>
-                    <div class="form-group">
+                    <div class="mb-3">
                         <label for="clave">Contraseña</label><br>
                         <input class="form-control" type="password" name="clave" id="clave" placeholder="Ingresar Contraseña" required>
                     </div>
                         <!-- boton enviar -->
-                    <div class="form-group">
-                        <button class="btn btn-parking btn-block" name="enviar" id="enviar" type="submit">Iniciar Sesion</button>
+                    <div class="mb-3">
+                        <button class="btn btn-parking w-100" name="enviar" id="enviar" type="submit">Iniciar Sesion</button>
                     </div>
                 </form>
                 </div>

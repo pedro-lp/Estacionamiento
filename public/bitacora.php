@@ -11,7 +11,7 @@ $result = tenant_result($sql . " ORDER BY b.creado_en DESC LIMIT 200");
 ?>
 <html lang="es">
 <head>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.5.3/dist/css/bootstrap.min.css" integrity="sha384-TX8t27EcRE3e/ihU7zmQxVncDAy5uIKz4rEkgIXeMed4M0jlfIDPvg6uqKI2xXr2" crossorigin="anonymous">
+    <link rel="stylesheet" href="assets/vendor/bootstrap/bootstrap.min.css">
     <link rel="stylesheet" href="assets/app.css">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -24,7 +24,7 @@ $result = tenant_result($sql . " ORDER BY b.creado_en DESC LIMIT 200");
     <div class="container-fluid p-4">
         <div class="table-responsive">
             <table class="table table-striped bg-white">
-                <thead class="thead-dark">
+                <thead class="table-dark">
                     <tr>
                         <th>Fecha</th>
                         <th>Cliente</th>

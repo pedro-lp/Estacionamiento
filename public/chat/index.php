@@ -32,7 +32,7 @@ $enlace = str_replace("//ayuda.php", "/ayuda.php", $enlace);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Chat de ayuda</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.5.3/dist/css/bootstrap.min.css" integrity="sha384-TX8t27EcRE3e/ihU7zmQxVncDAy5uIKz4rEkgIXeMed4M0jlfIDPvg6uqKI2xXr2" crossorigin="anonymous">
+    <link rel="stylesheet" href="../assets/vendor/bootstrap/bootstrap.min.css">
     <link rel="stylesheet" href="../assets/app.css">
 </head>
 <body class="parking-app">
@@ -42,14 +42,14 @@ $enlace = str_replace("//ayuda.php", "/ayuda.php", $enlace);
     </nav>
     <div class="container-fluid p-3">
         <?php if ($soloLectura) { ?>
-            <form method="GET" action="index.php" class="form-inline mb-3">
-                <label class="mr-2 me-2" for="cliente">Cliente</label>
-                <select class="form-control form-select w-auto" name="cliente" id="cliente" onchange="this.form.submit()">
+            <form method="GET" action="index.php" class="d-flex flex-wrap align-items-center mb-3">
+                <label class="me-2" for="cliente">Cliente</label>
+                <select class="form-select w-auto" name="cliente" id="cliente" onchange="this.form.submit()">
                     <?php foreach ($clientes as $c) { ?>
                         <option value="<?php echo (int) $c["id"]; ?>" <?php echo (int) $c["id"] === $clienteId ? "selected" : ""; ?>><?php echo h($c["nombre"]); ?></option>
                     <?php } ?>
                 </select>
-                <span class="ml-2 ms-2 text-muted">Solo lectura</span>
+                <span class="ms-2 text-muted">Solo lectura</span>
             </form>
         <?php } ?>
         <p class="text-muted small">Enlace de ayuda para los clientes finales: <code><?php echo h($enlace); ?></code></p>
@@ -74,7 +74,7 @@ $enlace = str_replace("//ayuda.php", "/ayuda.php", $enlace);
                         <div id="aviso" class="text-muted small mb-2"></div>
                         <?php if (!$soloLectura) { ?>
                             <form id="form-responder" style="display:none;">
-                                <div class="form-group mb-3">
+                                <div class="mb-3">
                                     <textarea class="form-control" id="respuesta" rows="3" maxlength="1000" required></textarea>
                                 </div>
                                 <button class="btn btn-parking" type="submit">Responder</button>

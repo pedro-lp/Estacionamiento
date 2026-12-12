@@ -18,9 +18,8 @@ $clienteId = active_client_id();
     <!-- titulo de la pagina-->
     <title>Sacar Vehiculo</title>
     <!-- Bootstrap CSS -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.5.3/dist/css/bootstrap.min.css" integrity="sha384-TX8t27EcRE3e/ihU7zmQxVncDAy5uIKz4rEkgIXeMed4M0jlfIDPvg6uqKI2xXr2" crossorigin="anonymous">
+    <link rel="stylesheet" href="assets/vendor/bootstrap/bootstrap.min.css">
     <link rel="stylesheet" href="assets/app.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/2.9.4/Chart.js"></script>
 
     <nav class="navbar navbar-dark parking-navbar justify-content-between">
         <a class="navbar-brand text-white" href="?">Sacar Vehiculo</a>
@@ -37,9 +36,7 @@ $clienteId = active_client_id();
             <?php if (isset($_SESSION['message'])) { ?>
                 <div class="alert alert-<?= $_SESSION['message_type']; ?> alert-dismissible fade show" role="alert">
                     <?= $_SESSION['message'] ?>
-                    <button type="button" class="close" data-dismiss="alert" aria-label="Close">
-                        <span aria-hidden="true">&times;</span>
-                    </button>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                 </div>
             <?php unset($_SESSION['message'], $_SESSION['message_type']);
             } ?>
@@ -47,7 +44,7 @@ $clienteId = active_client_id();
                 <!-- formulario que verifica que exista el registro primeramente -->
                 <form action="pagar.php" method="POST">
                     <?php echo csrf_field(); ?>
-                    <div class="form-group w-50">
+                    <div class="mb-3 w-50">
                         placas:<input type="text" name="placas" id="placas" class="form-control" required>
                     </div>
                     <a class="btn btn-warning" href="index.php">regresar</a>

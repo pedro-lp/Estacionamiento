@@ -55,7 +55,7 @@ if (isset($_POST['enviar'])) {
 <!-- cabecera de la pagina web -->
 <head>
     <!-- importacion de bootstrap -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.5.3/dist/css/bootstrap.min.css" integrity="sha384-TX8t27EcRE3e/ihU7zmQxVncDAy5uIKz4rEkgIXeMed4M0jlfIDPvg6uqKI2xXr2" crossorigin="anonymous">
+    <link rel="stylesheet" href="assets/vendor/bootstrap/bootstrap.min.css">
     <link rel="stylesheet" href="assets/app.css">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -80,12 +80,12 @@ if (isset($_POST['enviar'])) {
                 <!-- formulario que contiene los datos que previamente se sacaron de la base de datos -->
                 <form action="editUsu.php" method="POST">
                     <?php echo csrf_field(); ?>
-                    <div class="form-group">
+                    <div class="mb-3">
                         <input type="hidden" name="id" id="id" value="<?php echo $id; ?>">
                         <label for="usuario">Nombre de Usuario</label><br>
                         <input class="form-control" type="text" name="usuario" id="usuario" value="<?php echo h($nombre); ?>" placeholder="Ingresar Usuario" required>
                     </div>
-                    <div class="form-group">
+                    <div class="mb-3">
                     <!-- segun el tipo de usuario que trae la base de datos es el que se selecciona -->
                         <label for="clave2">Tipo de Usuario</label><br>
                         <select class="form-control" name="rol" id="rol" required>
@@ -96,7 +96,7 @@ if (isset($_POST['enviar'])) {
                             <?php } ?>
                         </select>
                     </div>
-                    <div class="form-group">
+                    <div class="mb-3">
                         <label for="cliente_id">Cliente</label><br>
                         <select class="form-control" name="cliente_id" id="cliente_id" <?php echo is_general_admin() ? "" : "disabled"; ?>>
                             <?php foreach (db_all("SELECT id, nombre FROM clientes WHERE activo = 1 ORDER BY nombre") as $cliente) { ?>
@@ -106,26 +106,26 @@ if (isset($_POST['enviar'])) {
                             <?php } ?>
                         </select>
                     </div>
-                    <div class="form-row">
-                        <div class="form-group col-md-6">
+                    <div class="row g-2">
+                        <div class="mb-3 col-md-6">
                             <label for="horario_inicio">Horario inicio</label>
                             <input class="form-control" type="time" name="horario_inicio" id="horario_inicio" value="<?php echo h($horarioInicio); ?>">
                         </div>
-                        <div class="form-group col-md-6">
+                        <div class="mb-3 col-md-6">
                             <label for="horario_fin">Horario fin</label>
                             <input class="form-control" type="time" name="horario_fin" id="horario_fin" value="<?php echo h($horarioFin); ?>">
                         </div>
                     </div>
-                    <div class="form-group form-check text-left">
+                    <div class="mb-3 form-check text-start">
                         <input class="form-check-input" type="checkbox" name="activo" id="activo" <?php echo $activo === 1 ? "checked" : ""; ?>>
                         <label class="form-check-label" for="activo">Usuario activo</label>
                     </div>
-                    <div class="form-group">
+                    <div class="mb-3">
                         <label for="clave">si lo requieres ingresa una Nueva Contraseña</label><br>
                         <input class="form-control" type="password" name="clave" id="clave" placeholder="Ingresar Contraseña">
                     </div>
                     <!-- boton regresar -->
-                    <div class="form-group">
+                    <div class="mb-3">
                         <a class="btn btn-outline-secondary" href="adminUsu.php">Regresar</a>
                         <!-- boton enviar -->
                         <button class="btn btn-parking" name="enviar" id="enviar" type="submit">Modificar Usuario</button>

@@ -42,10 +42,9 @@ if (isset($_POST['agregar'])) {
     <!-- titulo de la pagina-->
     <title>Registrar Vehiculo</title>
     <!-- Bootstrap CSS -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.5.3/dist/css/bootstrap.min.css" integrity="sha384-TX8t27EcRE3e/ihU7zmQxVncDAy5uIKz4rEkgIXeMed4M0jlfIDPvg6uqKI2xXr2" crossorigin="anonymous">
+    <link rel="stylesheet" href="assets/vendor/bootstrap/bootstrap.min.css">
     <link rel="stylesheet" href="assets/app.css">
 
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/2.9.4/Chart.js"></script>
 
 
     <nav class="navbar navbar-dark parking-navbar justify-content-between">
@@ -63,9 +62,7 @@ if (isset($_POST['agregar'])) {
             <?php if (isset($_SESSION['message'])) { ?>
                 <div class="alert alert-<?= $_SESSION['message_type']; ?> alert-dismissible fade show" role="alert">
                     <?= $_SESSION['message'] ?>
-                    <button type="button" class="close" data-dismiss="alert" aria-label="Close">
-                        <span aria-hidden="true">&times;</span>
-                    </button>
+                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                 </div>
             <?php session_unset();
             } ?>
@@ -73,34 +70,32 @@ if (isset($_POST['agregar'])) {
             <form action="regvehiculo.php" method="POST" class="card parking-card p-4">
                 <?php echo csrf_field(); ?>
                 <div class="row">
-                    <div class="col-lg-6 col-sm-12 form-group">
+                    <div class="col-lg-6 col-sm-12 mb-3">
                         <!-- se obtiene el id a partir del ultimo registro que se tiene en la base de datos -->
                         ID:<input type="text" name="id" class="form-control" value="<?php
                                                                                     $mostrar = db_one("SELECT id FROM vehiculo WHERE cliente_id = ? ORDER BY id DESC LIMIT 1", "i", active_client_id());
                                                                                     echo (($mostrar['id'] ?? 0) + 1);
                                                                                     ?>" disabled>
                     </div>
-                    <div class="col-lg-6 col-sm-12 form-group">
+                    <div class="col-lg-6 col-sm-12 mb-3">
                         Nombre del Dueño:<input type="text" name="nombredue" class="form-control" required>
                     </div>
-                    <div class="col-lg-6 col-sm-12 form-group">
+                    <div class="col-lg-6 col-sm-12 mb-3">
                         Marca:<input type="text" name="marca" class="form-control" required>
                     </div>
-                    <div class="col-lg-6 col-sm-12 form-group">
+                    <div class="col-lg-6 col-sm-12 mb-3">
                         Modelo:<input type="text" name="modelo" class="form-control" required>
                     </div>
-                    <div class="col-lg-6 col-sm-12 form-group">
+                    <div class="col-lg-6 col-sm-12 mb-3">
                         Placas:<input type="text" name="placas" class="form-control" required>
                     </div>
-                    <div class="col-lg-6 col-sm-12 form-group">
+                    <div class="col-lg-6 col-sm-12 mb-3">
                         Color:<input type="text" name="color" class="form-control" required>
                     </div>
 
                     <div class="col-lg-6 col-sm-12 input-group mb-3">
-                        <div class="input-group-prepend">
-                            <label class="input-group-text" for="tamano">Seleccionar tamano: </label>
-                        </div>
-                        <select name="tamano" id="tamano" class="custom-select">
+                        <label class="input-group-text" for="tamano">Seleccionar tamano: </label>
+                        <select name="tamano" id="tamano" class="form-select">
                             <option value="Chico">Chico</option>
                             <option value="Grande">Grande</option>
                         </select>

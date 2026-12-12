@@ -12,6 +12,8 @@ body.parking-app {
 }
 
 .parking-navbar {
+    padding-left: 1rem;
+    padding-right: 1rem;
     background: linear-gradient(90deg, var(--parking-primary-dark), var(--parking-primary));
     box-shadow: 0 0.5rem 1rem rgba(15, 61, 51, 0.18);
 }

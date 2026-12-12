@@ -51,7 +51,7 @@
 
     function pintar(m) {
         var fila = document.createElement("div");
-        fila.className = "mb-2 " + (m.autor === "personal" ? "text-right text-end" : "text-left text-start");
+        fila.className = "mb-2 " + (m.autor === "personal" ? "text-end" : "text-start");
         var quien = document.createElement("div");
         quien.className = "text-muted small";
         quien.textContent = (m.autor === "personal" ? (m.usuario || "Personal") : "Visitante") + " - " + m.creado_en;

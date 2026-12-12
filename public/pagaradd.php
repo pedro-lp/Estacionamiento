@@ -14,9 +14,8 @@ $clienteId = active_client_id();
     <!-- titulo de la pagina-->
     <title>Sacar Vehiculo</title>
     <!-- Bootstrap CSS -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.5.3/dist/css/bootstrap.min.css" integrity="sha384-TX8t27EcRE3e/ihU7zmQxVncDAy5uIKz4rEkgIXeMed4M0jlfIDPvg6uqKI2xXr2" crossorigin="anonymous">
+    <link rel="stylesheet" href="assets/vendor/bootstrap/bootstrap.min.css">
     <link rel="stylesheet" href="assets/app.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/2.9.4/Chart.js"></script>
 
     <nav class="navbar navbar-dark parking-navbar justify-content-between">
         <a class="navbar-brand text-white" href="?">Sacar Vehiculo</a>
@@ -33,10 +32,10 @@ $clienteId = active_client_id();
                 <form action="pagaradd.php" method="POST">
                     <?php echo csrf_field(); ?>
                     <div class="row">
-                        <div class="col-lg-6 col-sm-12 form-group">
+                        <div class="col-lg-6 col-sm-12 mb-3">
                             placas:<input type="text" name="placas" id="placas" class="form-control" value="<?php echo h($_SESSION['placas'] ?? '');?>" readonly>
                         </div>
-                        <div class="col-lg-6 col-sm-12 form-group">
+                        <div class="col-lg-6 col-sm-12 mb-3">
                             id cajon:
                             <?php
                             if ($_SESSION['cajon'] != null) {
@@ -45,17 +44,17 @@ $clienteId = active_client_id();
                             }
                             ?>
                         </div>
-                        <div class="col-lg-6 col-sm-12 form-group">
+                        <div class="col-lg-6 col-sm-12 mb-3">
                             fecha:<input type="text" name="fecha" class="form-control" value="<?php date_default_timezone_set('America/Monterrey');
                                                                                                 echo date("d-m-Y"); ?>" readonly>
                         </div>
-                        <div class="col-lg-6 col-sm-12 form-group">
+                        <div class="col-lg-6 col-sm-12 mb-3">
                             hora llegada:<input type="text" name="hora_llegada" id="hora_llegada" class="form-control" value="<?php echo h($_SESSION['horaEntrada'] ?? ''); ?>" readonly>
                         </div>
-                        <div class="col-lg-6 col-sm-12 form-group">
+                        <div class="col-lg-6 col-sm-12 mb-3">
                             hora salida:<input type="text" name="hora_salida" id="hora_salida" class="form-control" value="<?php echo date("H:i:s"); ?>" readonly>
                         </div>
-                        <div class="col-lg-6 col-sm-12 form-group">
+                        <div class="col-lg-6 col-sm-12 mb-3">
                             <?php if ($_SESSION['lavado'] == 0) {   ?>
                                 <!-- se muestra si pago por el lavado del auto -->
                                 ¿Requiere lavado de auto?:<input type="text" name="lavado" id="lavado" class="form-control" value="No" readonly>
@@ -65,7 +64,7 @@ $clienteId = active_client_id();
                             <?php
                             } ?>                            
                         </div>
-                        <div class="col-lg-6 col-sm-12 form-group">
+                        <div class="col-lg-6 col-sm-12 mb-3">
                             <?php if ($_SESSION['foto'] != null) {   ?>
                                 <!-- se muestra la fotografia -->
                                 <label class="form-control" >Foto del Vehiculo:</label>

@@ -10,7 +10,7 @@
 
     function pintar(m) {
         var fila = document.createElement("div");
-        fila.className = "mb-2 " + (m.autor === "visitante" ? "text-right text-end" : "text-left text-start");
+        fila.className = "mb-2 " + (m.autor === "visitante" ? "text-end" : "text-start");
         var burbuja = document.createElement("span");
         burbuja.className = "d-inline-block px-3 py-2 rounded";
         burbuja.style.whiteSpace = "pre-wrap";

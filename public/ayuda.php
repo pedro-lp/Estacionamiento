@@ -18,7 +18,7 @@ header("Cache-Control: no-store");
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex">
     <title>Ayuda - <?php echo h($cliente["nombre"]); ?></title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.5.3/dist/css/bootstrap.min.css" integrity="sha384-TX8t27EcRE3e/ihU7zmQxVncDAy5uIKz4rEkgIXeMed4M0jlfIDPvg6uqKI2xXr2" crossorigin="anonymous">
+    <link rel="stylesheet" href="assets/vendor/bootstrap/bootstrap.min.css">
     <link rel="stylesheet" href="assets/app.css">
 </head>
 <body class="parking-app">
@@ -32,7 +32,7 @@ header("Cache-Control: no-store");
                 <div id="chat-mensajes" class="mb-3" style="max-height: 50vh; overflow-y: auto;" aria-live="polite"></div>
                 <form id="chat-form" autocomplete="off"
                       data-api="ayuda/api.php?c=<?php echo h(rawurlencode($cliente["slug"])); ?>">
-                    <div class="form-group mb-3" id="grupo-nombre">
+                    <div class="mb-3" id="grupo-nombre">
                         <label for="chat-nombre">Tu nombre (opcional)</label>
                         <input class="form-control" id="chat-nombre" maxlength="60" placeholder="Como te llamamos">
                     </div>
@@ -41,7 +41,7 @@ header("Cache-Control: no-store");
                         <label for="chat-web">No llenar</label>
                         <input id="chat-web" tabindex="-1" autocomplete="off">
                     </div>
-                    <div class="form-group mb-3">
+                    <div class="mb-3">
                         <label for="chat-texto">Mensaje</label>
                         <textarea class="form-control" id="chat-texto" rows="3" maxlength="1000" required></textarea>
                     </div>

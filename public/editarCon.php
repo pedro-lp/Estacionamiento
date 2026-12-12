@@ -76,7 +76,7 @@ if (isset($_POST['enviar'])) {
 <!-- cabecera de la pagina web -->
 <head>
     <!-- importacion de bootstrap -->
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.5.3/dist/css/bootstrap.min.css" integrity="sha384-TX8t27EcRE3e/ihU7zmQxVncDAy5uIKz4rEkgIXeMed4M0jlfIDPvg6uqKI2xXr2" crossorigin="anonymous">
+    <link rel="stylesheet" href="assets/vendor/bootstrap/bootstrap.min.css">
     <link rel="stylesheet" href="assets/app.css">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -101,25 +101,25 @@ if (isset($_POST['enviar'])) {
                 <!-- formulario que contiene los datos que previamente se sacaron de la base de datos -->
                 <form action="editarCon.php" method="POST">
                     <?php echo csrf_field(); ?>
-                    <div class="form-group">
+                    <div class="mb-3">
                         <input type="hidden" name="id" id="id" value="<?php echo $id; ?>">
                         <label for="usuario">Marca</label><br>
                         <input class="form-control" type="text" name="marca" id="marca" value="<?php echo h($marca); ?>" placeholder="Marca del Automovil" required>
                     </div>
-                    <div class="form-group">
+                    <div class="mb-3">
                         <label for="usuario">Modelo</label><br>
                         <input class="form-control" type="text" name="modelo" id="modelo" value="<?php echo h($modelo); ?>" placeholder="Modelo del Automovil" required>
                     </div>
-                    <div class="form-group">
+                    <div class="mb-3">
                         <label for="usuario">Placas</label><br>
                         <input class="form-control" type="text" name="placas" id="placas" value="<?php echo h($placas); ?>" placeholder="Placas del Automovil" required>
                     </div>
-                    <div class="form-group">
+                    <div class="mb-3">
                         <label for="usuario">Color</label><br>
                         <input class="form-control" type="text" name="color" id="color" value="<?php echo h($color); ?>" placeholder="Color del Automovil" required>
                     </div>
                     <!-- segun el tamaño que trae la base de datos es el que se selecciona -->
-                    <div class="form-group">
+                    <div class="mb-3">
                         <label for="usuario">Tamaño</label><br>
                         <select class="form-control" name="tamano" id="tamano" required>
                             <option value="Chico" <?php if ($tamano =="Chico") {
@@ -130,12 +130,12 @@ if (isset($_POST['enviar'])) {
                                                     } ?>>Grande</option>
                         </select>
                     </div>
-                    <div class="form-group">
+                    <div class="mb-3">
                         <label for="usuario">Nombre del dueño</label><br>
                         <input class="form-control" type="text" name="nombredue" id="nombredue" value="<?php echo h($nombredue); ?>" placeholder="Dueño del Automovil" required>
                     </div>
                     <!-- boton regresar -->
-                    <div class="form-group">
+                    <div class="mb-3">
                         <a class="btn btn-outline-secondary" href="adminCon.php">Regresar</a>
                         <!-- boton enviar -->
                         <button class="btn btn-parking" name="enviar" id="enviar" type="submit">Editar Conductor</button>
