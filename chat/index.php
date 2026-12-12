@@ -63,18 +63,25 @@ $clienteId = active_client_id();
         if (!mensajesRef) {
             document.getElementById("chat-status").innerText = "Chat no configurado.";
         } else {
+            // Escapa texto antes de armar HTML (E4).
+            function esc(valor) {
+                return String(valor === undefined || valor === null ? "" : valor)
+                    .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;")
+                    .replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+            }
+
             mensajesRef.on("child_added", function(snapshot) {
                 var html = "";
 
                 if (snapshot.val().remitente == nombre) {
-                    html += "<li style='background: #e4ffcc;' align='right' id='mensaje-" + snapshot.key + "'>";
-                    html += "<button class='btn btn-outline-danger' data-id='" + snapshot.key + "' onclick='borrarMensaje(this);'> ";
+                    html += "<li style='background: #e4ffcc;' align='right' id='mensaje-" + esc(snapshot.key) + "'>";
+                    html += "<button class='btn btn-outline-danger' data-id='" + esc(snapshot.key) + "' onclick='borrarMensaje(this);'> ";
                     html += "Borrar";
                     html += "</button> ";
                 } else {
-                    html += "<li style='background: #f1eae0;' align='left' id='mensaje-" + snapshot.key + "'>";
+                    html += "<li style='background: #f1eae0;' align='left' id='mensaje-" + esc(snapshot.key) + "'>";
                 }
-                html += "<b>" + snapshot.val().remitente + "</b>: " + snapshot.val().mensaje;
+                html += "<b>" + esc(snapshot.val().remitente) + "</b>: " + esc(snapshot.val().mensaje);
                 html += "</li><br>";
 
                 document.getElementById("mensajes").innerHTML += html;

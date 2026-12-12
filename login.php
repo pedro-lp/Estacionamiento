@@ -56,8 +56,6 @@ if (isset($_POST['enviar'])) {
                         <label for="clave">Contraseña</label><br>
                         <input class="form-control" type="password" name="clave" id="clave" placeholder="Ingresar Contraseña" required>
                     </div>
-                        <!-- link para registrarse -->
-                    <a class="d-block mb-3" href='registrarse.php'>¿No tienes cuenta? Registrate</a>
                         <!-- boton enviar -->
                     <div class="form-group">
                         <button class="btn btn-parking btn-block" name="enviar" id="enviar" type="submit">Iniciar Sesion</button>

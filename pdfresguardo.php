@@ -3,6 +3,8 @@
 //session_cache_limiter('private_no_expire'); // works
 //session_cache_limiter('public'); // works too
 #session_start();
+require_once __DIR__ . '/conexion.php';
+require_permission("resguardos.crear");
 require('fpdf.php');
 date_default_timezone_set('America/Monterrey');
 $fecha=date("d-m-Y");
@@ -42,23 +44,23 @@ $pdf->AddPage();
 $pdf->SetFont('Arial', '', 16);
 //cuerpo de pdf donde se muestra toda la informacion
 $pdf->Cell(90, 10, 'Placas', 1, 0, 'C', 0);
-$pdf->Cell(90, 10, $_SESSION['placas'], 0, 1, 'C');
+$pdf->Cell(90, 10, pdf_text($_SESSION['placas']), 0, 1, 'C');
 $pdf->Cell(90, 10, 'Fecha', 1, 0, 'C', 0);
 $pdf->Cell(90, 10, $fecha, 0, 1, 'C');
 $pdf->Cell(90, 10, 'Dueno', 1, 0, 'C', 0);
-$pdf->Cell(90, 10, $_SESSION['nombredue'], 0, 1, 'C');
+$pdf->Cell(90, 10, pdf_text($_SESSION['nombredue']), 0, 1, 'C');
 $pdf->Cell(90, 10, 'Num de Cajon', 1, 0, 'C', 0);
-$pdf->Cell(90, 10, $_SESSION['cajon'], 0, 1, 'C');
+$pdf->Cell(90, 10, pdf_text($_SESSION['cajon']), 0, 1, 'C');
 $pdf->Cell(90, 10, 'Marca', 1, 0, 'C', 0);
-$pdf->Cell(90, 10, $_SESSION['marca'], 0, 1, 'C');
+$pdf->Cell(90, 10, pdf_text($_SESSION['marca']), 0, 1, 'C');
 $pdf->Cell(90, 10, 'Modelo', 1, 0, 'C', 0);
-$pdf->Cell(90, 10, $_SESSION['modelo'], 0, 1, 'C');
+$pdf->Cell(90, 10, pdf_text($_SESSION['modelo']), 0, 1, 'C');
 $pdf->Cell(90, 10, 'Color', 1, 0, 'C', 0);
-$pdf->Cell(90, 10, $_SESSION['color'], 0, 1, 'C');
+$pdf->Cell(90, 10, pdf_text($_SESSION['color']), 0, 1, 'C');
 $pdf->Cell(90, 10, 'Tamano', 1, 0, 'C', 0);
-$pdf->Cell(90, 10, $_SESSION['tamano'], 0, 1, 'C');
+$pdf->Cell(90, 10, pdf_text($_SESSION['tamano']), 0, 1, 'C');
 $pdf->Cell(90, 10, 'Hora de llegada', 1, 0, 'C', 0);
-$pdf->Cell(90, 10, $_SESSION['horaEntrada'], 0, 1, 'C');
+$pdf->Cell(90, 10, pdf_text($_SESSION['horaEntrada']), 0, 1, 'C');
 $pdf->Ln(20);
 $pdf->Ln(20);
 $pdf->Ln(20);

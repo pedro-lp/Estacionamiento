@@ -9,7 +9,7 @@ if (isset($_POST['enviar'])) {
     #asigna el id a la variable convirtiendolo a Int
     $id = (int) $_POST['id'];
     $usuario = clean_text($_POST['usuario'] ?? '', 100);
-    $rol = clean_role($_POST['rol'] ?? 4);
+    $rol = clean_role($_POST['rol'] ?? 0);
     $clienteId = is_general_admin() ? (int) ($_POST["cliente_id"] ?? 1) : current_client_id();
     $horarioInicio = $_POST["horario_inicio"] !== "" ? clean_text($_POST["horario_inicio"], 8) : null;
     $horarioFin = $_POST["horario_fin"] !== "" ? clean_text($_POST["horario_fin"], 8) : null;

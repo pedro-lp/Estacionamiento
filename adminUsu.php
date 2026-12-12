@@ -9,7 +9,7 @@ if (isset($_POST["crear"])) {
     verify_csrf();
     $nuevoUsuario = clean_text($_POST["usuario"] ?? "", 100);
     $clave = (string) ($_POST["clave"] ?? "");
-    $rolNuevo = clean_role($_POST["rol"] ?? 4);
+    $rolNuevo = clean_role($_POST["rol"] ?? 0);
     $clienteNuevo = is_general_admin() ? (int) ($_POST["cliente_id"] ?? 1) : current_client_id();
     $horarioInicio = $_POST["horario_inicio"] !== "" ? clean_text($_POST["horario_inicio"], 8) : null;
     $horarioFin = $_POST["horario_fin"] !== "" ? clean_text($_POST["horario_fin"], 8) : null;
