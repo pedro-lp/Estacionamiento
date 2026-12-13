@@ -1,5 +1,9 @@
 <?php
 // API del chat para el personal (con login y permiso chat.atender). Responde solo JSON.
+// Las peticiones GET son polling: no renuevan la inactividad de la sesion (el permiso se sigue validando).
+if (($_SERVER["REQUEST_METHOD"] ?? "GET") === "GET") {
+    define("ESTACIONAMIENTO_NO_RENOVAR_SESION", true);
+}
 require_once __DIR__ . "/../../conexion.php";
 require_once __DIR__ . "/../../chat_lib.php";
 

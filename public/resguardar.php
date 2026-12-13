@@ -131,18 +131,29 @@ if (isset($_POST['agregar'])) {
         }
     }
 
+    #primero se registra el resguardo; si falla se borra la foto recien guardada (sin archivos huerfanos)
+    try {
+        db_query(
+            "INSERT INTO resguardo (cliente_id, placas, id_cajon, hora_llegada, fecha, lavado, foto) VALUES (?, ?, ?, ?, NOW(), ?, ?)",
+            "isisis",
+            $clienteId,
+            $_SESSION['placas'],
+            $_SESSION['cajon'],
+            $_SESSION['horaEntrada'],
+            $lavado,
+            $destino
+        );
+    } catch (Throwable $e) {
+        if ($destino !== "") {
+            @unlink(dirname(__DIR__) . "/storage/" . $destino);
+        }
+        error_log("No se pudo crear el resguardo: " . $e->getMessage());
+        flash("No se pudo crear el resguardo.", "danger");
+        echo "<script> window.location='resguardar.php'; </script>";
+        exit();
+    }
     #se hace la actualizacion en la base de datos
     db_query("UPDATE cajon SET situacion = 'ocupado' WHERE cliente_id = ? AND id = ?", "ii", $clienteId, $_SESSION['cajon']);
-    db_query(
-        "INSERT INTO resguardo (cliente_id, placas, id_cajon, hora_llegada, fecha, lavado, foto) VALUES (?, ?, ?, ?, NOW(), ?, ?)",
-        "isisis",
-        $clienteId,
-        $_SESSION['placas'],
-        $_SESSION['cajon'],
-        $_SESSION['horaEntrada'],
-        $lavado,
-        $destino
-    );
     audit_log("resguardos.crear", "resguardo", null, "Resguardo creado para " . $_SESSION['placas']);
     mysqli_close($conexion);
     echo "<script> window.open('pdfresguardo.php', '_blank'); </script>";

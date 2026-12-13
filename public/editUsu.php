@@ -6,11 +6,13 @@ if (isset($_POST['enviar'])) {
     require __DIR__ . '/../conexion.php';
     require_permission("usuarios.editar");
     verify_csrf();
+    // Un no admin general sin cliente asignado recibe 403.
+    $clienteActivo = is_general_admin() ? 0 : active_client_id();
     #asigna el id a la variable convirtiendolo a Int
     $id = (int) $_POST['id'];
     $usuario = clean_text($_POST['usuario'] ?? '', 100);
     $rol = clean_role($_POST['rol'] ?? 0);
-    $clienteId = is_general_admin() ? (int) ($_POST["cliente_id"] ?? 1) : current_client_id();
+    $clienteId = is_general_admin() ? (int) ($_POST["cliente_id"] ?? 1) : $clienteActivo;
     $horarioInicio = $_POST["horario_inicio"] !== "" ? clean_text($_POST["horario_inicio"], 8) : null;
     $horarioFin = $_POST["horario_fin"] !== "" ? clean_text($_POST["horario_fin"], 8) : null;
     $activo = isset($_POST["activo"]) ? 1 : 0;
@@ -18,28 +20,35 @@ if (isset($_POST['enviar'])) {
     // Un usuario de cliente solo edita cuentas de su cliente y nunca cuentas de administrador general.
     $filtro = is_general_admin() ? "" : " AND cliente_id = ? AND rol_id NOT IN " . sql_roles_admin_general();
     $tipoFiltro = is_general_admin() ? "" : "i";
-    $paramsFiltro = is_general_admin() ? [] : [current_client_id()];
+    $paramsFiltro = is_general_admin() ? [] : [$clienteActivo];
     if ($clave !== '') {
         #se hace un update con clave nueva
         $hash = password_hash($clave, PASSWORD_DEFAULT);
-        db_query("UPDATE usuarios SET Usuario = ?, password = ?, rol_id = ?, cliente_id = ?, horario_inicio = ?, horario_fin = ?, activo = ? WHERE id = ?" . $filtro, "ssiissii" . $tipoFiltro, $usuario, $hash, $rol, $clienteId, $horarioInicio, $horarioFin, $activo, $id, ...$paramsFiltro);
+        $stmt = db_query("UPDATE usuarios SET Usuario = ?, password = ?, rol_id = ?, cliente_id = ?, horario_inicio = ?, horario_fin = ?, activo = ? WHERE id = ?" . $filtro, "ssiissii" . $tipoFiltro, $usuario, $hash, $rol, $clienteId, $horarioInicio, $horarioFin, $activo, $id, ...$paramsFiltro);
     } else {
         #se hace un update sin clave nueva
-        db_query("UPDATE usuarios SET Usuario = ?, rol_id = ?, cliente_id = ?, horario_inicio = ?, horario_fin = ?, activo = ? WHERE id = ?" . $filtro, "siissii" . $tipoFiltro, $usuario, $rol, $clienteId, $horarioInicio, $horarioFin, $activo, $id, ...$paramsFiltro);
+        $stmt = db_query("UPDATE usuarios SET Usuario = ?, rol_id = ?, cliente_id = ?, horario_inicio = ?, horario_fin = ?, activo = ? WHERE id = ?" . $filtro, "siissii" . $tipoFiltro, $usuario, $rol, $clienteId, $horarioInicio, $horarioFin, $activo, $id, ...$paramsFiltro);
     }
-    audit_log("usuarios.editar", "usuarios", $id, "Usuario actualizado");
+    // Solo se audita si el UPDATE cambio una fila (usuario del cliente, sin ser admin general).
+    if (mysqli_stmt_affected_rows($stmt) > 0) {
+        audit_log("usuarios.editar", "usuarios", $id, "Usuario actualizado");
+    } else {
+        flash("No se pudo actualizar el usuario: no existe, no te pertenece o no hubo cambios.", "danger");
+    }
     mysqli_close($conexion);
     #se manda ala pagina de administrar
     header("location: adminUsu.php");
 } else {
     require __DIR__ . '/../conexion.php';
     require_permission("usuarios.editar");
+    // Un no admin general sin cliente asignado recibe 403.
+    $clienteActivo = is_general_admin() ? 0 : active_client_id();
     #se recibe el id que manda el usuario, y se buscan los demas atributos
     $id = (int) $_REQUEST['id'];
     if (is_general_admin()) {
         $row = db_one("SELECT Usuario, rol_id, cliente_id, horario_inicio, horario_fin, activo FROM usuarios WHERE id = ?", "i", $id);
     } else {
-        $row = db_one("SELECT Usuario, rol_id, cliente_id, horario_inicio, horario_fin, activo FROM usuarios WHERE id = ? AND cliente_id = ? AND rol_id NOT IN " . sql_roles_admin_general(), "ii", $id, current_client_id());
+        $row = db_one("SELECT Usuario, rol_id, cliente_id, horario_inicio, horario_fin, activo FROM usuarios WHERE id = ? AND cliente_id = ? AND rol_id NOT IN " . sql_roles_admin_general(), "ii", $id, $clienteActivo);
     }
     if (!$row) {
         header("location: adminUsu.php");

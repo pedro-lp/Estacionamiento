@@ -31,7 +31,10 @@ if (!defined("ESTACIONAMIENTO_SIN_SESION") && session_status() === PHP_SESSION_N
         session_destroy();
         session_start();
     }
-    $_SESSION["ultimo"] = time();
+    // El polling del chat del personal define la constante para no renovar la marca de actividad.
+    if (!defined("ESTACIONAMIENTO_NO_RENOVAR_SESION")) {
+        $_SESSION["ultimo"] = time();
+    }
 }
 
 // Dependencias de Composer (FPDF). vendor/ no se versiona: se instala con composer install.
