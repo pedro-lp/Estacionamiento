@@ -7,10 +7,12 @@ require_permission("usuarios.ver");
 if (isset($_POST["crear"])) {
     require_permission("usuarios.crear");
     verify_csrf();
+    // Un no admin general sin cliente asignado recibe 403 y no crea usuarios con cliente NULL.
+    $clienteActivo = is_general_admin() ? 0 : active_client_id();
     $nuevoUsuario = clean_text($_POST["usuario"] ?? "", 100);
     $clave = (string) ($_POST["clave"] ?? "");
     $rolNuevo = clean_role($_POST["rol"] ?? 0);
-    $clienteNuevo = is_general_admin() ? (int) ($_POST["cliente_id"] ?? 1) : current_client_id();
+    $clienteNuevo = is_general_admin() ? (int) ($_POST["cliente_id"] ?? 1) : $clienteActivo;
     $horarioInicio = $_POST["horario_inicio"] !== "" ? clean_text($_POST["horario_inicio"], 8) : null;
     $horarioFin = $_POST["horario_fin"] !== "" ? clean_text($_POST["horario_fin"], 8) : null;
 
