@@ -102,7 +102,7 @@ if (isset($_POST['enviar'])) {
                 <form action="editarCon.php" method="POST">
                     <?php echo csrf_field(); ?>
                     <div class="mb-3">
-                        <input type="hidden" name="id" id="id" value="<?php echo $id; ?>">
+                        <input type="hidden" name="id" id="id" value="<?php echo h((int) $id); ?>">
                         <label for="usuario">Marca</label><br>
                         <input class="form-control" type="text" name="marca" id="marca" value="<?php echo h($marca); ?>" placeholder="Marca del Automovil" required>
                     </div>

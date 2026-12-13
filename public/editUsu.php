@@ -15,13 +15,17 @@ if (isset($_POST['enviar'])) {
     $horarioFin = $_POST["horario_fin"] !== "" ? clean_text($_POST["horario_fin"], 8) : null;
     $activo = isset($_POST["activo"]) ? 1 : 0;
     $clave = (string) ($_POST['clave'] ?? '');
+    // Un usuario de cliente solo edita cuentas de su cliente y nunca cuentas de administrador general.
+    $filtro = is_general_admin() ? "" : " AND cliente_id = ? AND rol_id NOT IN " . sql_roles_admin_general();
+    $tipoFiltro = is_general_admin() ? "" : "i";
+    $paramsFiltro = is_general_admin() ? [] : [current_client_id()];
     if ($clave !== '') {
         #se hace un update con clave nueva
         $hash = password_hash($clave, PASSWORD_DEFAULT);
-        db_query("UPDATE usuarios SET Usuario = ?, password = ?, rol_id = ?, cliente_id = ?, horario_inicio = ?, horario_fin = ?, activo = ? WHERE id = ?", "ssiissii", $usuario, $hash, $rol, $clienteId, $horarioInicio, $horarioFin, $activo, $id);
+        db_query("UPDATE usuarios SET Usuario = ?, password = ?, rol_id = ?, cliente_id = ?, horario_inicio = ?, horario_fin = ?, activo = ? WHERE id = ?" . $filtro, "ssiissii" . $tipoFiltro, $usuario, $hash, $rol, $clienteId, $horarioInicio, $horarioFin, $activo, $id, ...$paramsFiltro);
     } else {
         #se hace un update sin clave nueva
-        db_query("UPDATE usuarios SET Usuario = ?, rol_id = ?, cliente_id = ?, horario_inicio = ?, horario_fin = ?, activo = ? WHERE id = ?", "siissii", $usuario, $rol, $clienteId, $horarioInicio, $horarioFin, $activo, $id);
+        db_query("UPDATE usuarios SET Usuario = ?, rol_id = ?, cliente_id = ?, horario_inicio = ?, horario_fin = ?, activo = ? WHERE id = ?" . $filtro, "siissii" . $tipoFiltro, $usuario, $rol, $clienteId, $horarioInicio, $horarioFin, $activo, $id, ...$paramsFiltro);
     }
     audit_log("usuarios.editar", "usuarios", $id, "Usuario actualizado");
     mysqli_close($conexion);
@@ -35,7 +39,7 @@ if (isset($_POST['enviar'])) {
     if (is_general_admin()) {
         $row = db_one("SELECT Usuario, rol_id, cliente_id, horario_inicio, horario_fin, activo FROM usuarios WHERE id = ?", "i", $id);
     } else {
-        $row = db_one("SELECT Usuario, rol_id, cliente_id, horario_inicio, horario_fin, activo FROM usuarios WHERE id = ? AND cliente_id = ?", "ii", $id, current_client_id());
+        $row = db_one("SELECT Usuario, rol_id, cliente_id, horario_inicio, horario_fin, activo FROM usuarios WHERE id = ? AND cliente_id = ? AND rol_id NOT IN " . sql_roles_admin_general(), "ii", $id, current_client_id());
     }
     if (!$row) {
         header("location: adminUsu.php");
@@ -81,7 +85,7 @@ if (isset($_POST['enviar'])) {
                 <form action="editUsu.php" method="POST">
                     <?php echo csrf_field(); ?>
                     <div class="mb-3">
-                        <input type="hidden" name="id" id="id" value="<?php echo $id; ?>">
+                        <input type="hidden" name="id" id="id" value="<?php echo h((int) $id); ?>">
                         <label for="usuario">Nombre de Usuario</label><br>
                         <input class="form-control" type="text" name="usuario" id="usuario" value="<?php echo h($nombre); ?>" placeholder="Ingresar Usuario" required>
                     </div>
@@ -89,7 +93,7 @@ if (isset($_POST['enviar'])) {
                     <!-- segun el tipo de usuario que trae la base de datos es el que se selecciona -->
                         <label for="clave2">Tipo de Usuario</label><br>
                         <select class="form-control" name="rol" id="rol" required>
-                            <?php foreach (db_all("SELECT rol_id, nombre FROM roles WHERE activo = 1 ORDER BY rol_id") as $rolRow) { ?>
+                            <?php foreach (db_all("SELECT rol_id, nombre FROM roles WHERE activo = 1" . (is_general_admin() ? "" : " AND es_admin_general = 0") . " ORDER BY rol_id") as $rolRow) { ?>
                                 <option value="<?php echo (int) $rolRow["rol_id"]; ?>" <?php echo (int) $rolRow["rol_id"] === (int) $rol ? "selected" : ""; ?>>
                                     <?php echo h($rolRow["nombre"]); ?>
                                 </option>
