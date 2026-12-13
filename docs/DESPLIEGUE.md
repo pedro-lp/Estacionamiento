@@ -54,3 +54,26 @@ desde `adminUsu.php`. Una cuenta sin rol valido recibe el rol activo con menos p
 
 `public/resguardar.php` guarda la foto subida en `public/img/` con el nombre original. nginx ya impide ejecutar PHP en `img/`
 (ver el ejemplo), pero conviene validar la extension y el tipo de imagen en una tarea aparte.
+
+## Seguridad (revision 13-dic-2026)
+
+- Migracion nueva `database/migrations/2026_12_13_login_intentos.sql` (tabla `login_intentos`): ejecutala con respaldo previo. Sin ella el login sigue
+  funcionando pero sin limite de intentos (queda un aviso en el log). Bloqueo: 5 fallos en 15 minutos por IP + usuario; la IP se guarda solo como HMAC
+  con `APP_SECRET` (si no esta configurado, el limite se desactiva y se registra en el log).
+- Fotos de resguardos: ahora se guardan en `storage/fotos/<cliente_id>/` (fuera de `public/`, 0750/0640) y se sirven con `public/foto.php`
+  (sesion + permiso `resguardos.cobrar` + cliente del resguardo). `storage/` esta en `.gitignore`; el usuario de PHP-FPM debe poder escribir en la raiz del
+  proyecto (o crea `storage/fotos` con ese dueno). Las fotos viejas (`img/...` en `resguardo.foto`) siguen en `public/img/` y `foto.php` las sirve igual;
+  nginx puede dejar de exponer `public/img/` salvo `logo.png` y `carro.png`. Respalda `storage/` junto con la base.
+- Sesion: cookie con prefijo `__Host-` cuando hay HTTPS, expira a los 30 minutos de inactividad, y los permisos/rol/cliente se recargan de la base en cada
+  pagina protegida (una cuenta desactivada pierde acceso en la siguiente peticion).
+- Cabeceras enviadas desde PHP: `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: same-origin`.
+
+### CSP pendiente (no aplicada)
+
+Una `Content-Security-Policy` estricta (`script-src 'self'`) romperia hoy estas paginas; habria que mover a archivos `.js` en `public/assets/`:
+
+- `graficas.php` y `reporteGraf.php`: bloque `<script>` en linea que construye las graficas de Chart.js (pasar los datos con atributos `data-*` o un JSON).
+- `resguardar.php`, `resguardarRes.php`: `<script>` que muestra el formulario tras verificar placas, y los `window.open('pdf...')` / `window.location` que imprime PHP.
+- `pagar.php`, `pagaradd.php`: `window.location` y `window.open` impresos desde PHP (reemplazar por `header("Location: ...")` y un enlace al PDF).
+- `login.php`, `entrar.php`: `alert()` en linea (mostrar el error con un `div` en la pagina).
+- Atributos `style="..."` en varias paginas (permitirlos con `style-src 'self' 'unsafe-inline'` mientras tanto).
