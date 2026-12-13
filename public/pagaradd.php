@@ -3,6 +3,88 @@
 require __DIR__ . '/../conexion.php';
 require_permission("resguardos.cobrar");
 $clienteId = active_client_id();
+#el cobro se calcula aqui, con datos de la base y la hora del servidor, antes de mostrar cualquier pantalla
+if (isset($_POST['agregar'])) {
+    verify_csrf();
+    $placas = clean_plate($_POST['placas'] ?? '');
+    $error = "";
+    $res = null;
+    $pago = 0;
+    $horaSalida = date("H:i:s");
+    try {
+        mysqli_begin_transaction($conexion);
+        #resguardo abierto de esas placas (si ya se cobro, ya no existe y no se cobra dos veces)
+        $res = db_one(
+            "SELECT r.*, v.marca, v.modelo, v.color, v.tamano, v.nombredue
+               FROM resguardo r
+               INNER JOIN vehiculo v ON v.cliente_id = r.cliente_id AND v.placas = r.placas
+              WHERE r.cliente_id = ? AND r.placas = ? AND r.hora_salida IS NULL
+              FOR UPDATE",
+            "is",
+            $clienteId,
+            $placas
+        );
+        if (!$res) {
+            $error = "No hay un resguardo abierto para esas placas (quiza ya se cobro).";
+            mysqli_rollback($conexion);
+        } else {
+            #horas de estancia desde la llegada (fecha + hora), cada hora iniciada se cobra, minimo una
+            $llegada = strtotime(substr($res['fecha'], 0, 10) . ' ' . $res['hora_llegada']);
+            $segundos = max(0, time() - $llegada);
+            $horas = max(1, (int) ceil($segundos / 3600));
+            #tarifa por hora segun el tamano del auto y 30 si se lavo
+            $pago = $horas * ($res['tamano'] === 'Chico' ? 12 : 18) + ((int) $res['lavado'] === 1 ? 30 : 0);
+            db_query("UPDATE resguardo SET hora_salida = ?, pago = ? WHERE id = ? AND cliente_id = ? AND hora_salida IS NULL", "sdii", $horaSalida, $pago, (int) $res['id'], $clienteId);
+            #el cajon se libera solo si no queda otro resguardo abierto en el
+            db_query(
+                "UPDATE cajon SET situacion = 'disponible'
+                  WHERE cliente_id = ? AND id = ?
+                    AND NOT EXISTS (SELECT 1 FROM resguardo WHERE cliente_id = ? AND id_cajon = ? AND hora_salida IS NULL)",
+                "iiii",
+                $clienteId,
+                (int) $res['id_cajon'],
+                $clienteId,
+                (int) $res['id_cajon']
+            );
+            mysqli_commit($conexion);
+        }
+    } catch (Throwable $e) {
+        mysqli_rollback($conexion);
+        error_log("No se pudo cobrar el resguardo: " . $e->getMessage());
+        $error = "No se pudo cobrar el resguardo.";
+    }
+    if ($error !== "") {
+        flash($error, "warning");
+        header("Location: pagar.php");
+        exit();
+    }
+    #datos para el recibo (generarpdf.php)
+    $_SESSION['id'] = $res['id'];
+    unset($_SESSION['idresguardo']);
+    $_SESSION['marca'] = $res['marca'];
+    $_SESSION['modelo'] = $res['modelo'];
+    $_SESSION['placas'] = $res['placas'];
+    $_SESSION['color'] = $res['color'];
+    $_SESSION['tamano'] = $res['tamano'];
+    $_SESSION['nombredue'] = $res['nombredue'];
+    $_SESSION['cajon'] = $res['id_cajon'];
+    $_SESSION['horaEntrada'] = $res['hora_llegada'];
+    $_SESSION['hora_salida'] = $horaSalida;
+    $_SESSION['lavado'] = $res['lavado'];
+    $_SESSION['pago'] = $pago;
+    audit_log("resguardos.cobrar", "resguardo", (int) $res['id'], "Cobro de $" . $pago . " (" . $res['placas'] . ", cajon " . $res['id_cajon'] . ")");
+    mysqli_close($conexion);
+    #se abre una nueva ventana para poder generar el pdf
+    echo "<script> window.open('generarpdf.php', '_blank'); </script>";
+    #se dirige al index
+    echo "<script> window.location='index.php'; </script>";
+    exit();
+}
+#sin una placa verificada antes en pagar.php no hay nada que cobrar
+if (empty($_SESSION['idresguardo'])) {
+    header("Location: pagar.php");
+    exit();
+}
 ?>
 
 <html lang="es">
@@ -87,37 +169,3 @@ echo date('h:i A');
 ?>
 
 </html>
-<?php
-#verifica si el metodo post trae algo
-if (isset($_POST['agregar'])) {
-    verify_csrf();
-    #se incluiye la conexion
-    $_SESSION['hora_salida'] = clean_text($_POST['hora_salida'] ?? date("H:i:s"), 8);
-    #se hace la resta de horas que se ha estado en el estacionamiento
-    $diff = StrToTime($_SESSION['hora_salida']) - StrToTime($_SESSION['horaEntrada']);
-    $tiempo = ceil($diff / (60 * 60));
-    #se pregunta si se lavo el auto o no
-    if ($_SESSION['lavado'] == 0) {
-        $pago = 0;
-    } else {
-        #se cobra el lavado del auto
-        $pago = 30;
-    } 
-    #se verifica el tamaño del auto y hace una suma   
-    if ($_SESSION['tamano'] == 'Chico') {
-        $pago = $pago + $tiempo * 12;
-    } else {
-        $pago = $pago + $tiempo * 18;
-    }
-    $_SESSION['pago'] = $pago;
-    #se hace las actualizaciones correspondientes
-    db_query("UPDATE cajon SET situacion = 'disponible' WHERE cliente_id = ? AND id = ?", "ii", $clienteId, (int) $_SESSION['cajon']);
-    db_query("UPDATE resguardo SET hora_salida = ?, pago = ? WHERE id = ? AND cliente_id = ?", "sdii", $_SESSION['hora_salida'], $pago, (int) $_SESSION['idresguardo'], $clienteId);
-    audit_log("resguardos.cobrar", "resguardo", (int) $_SESSION['idresguardo'], "Cobro de $" . $pago);
-    mysqli_close($conexion);
-    #se abre una nueva ventana para poer generar el pdf
-    echo "<script> window.open('generarpdf.php', '_blank'); </script>";
-    #se dirige al index
-    echo "<script> window.location='index.php'; </script>";
-}
-?>

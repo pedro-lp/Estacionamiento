@@ -80,7 +80,7 @@ if (isset($_POST['verificar'])) {
         $_SESSION['tamano'] = $mostrar['tamano'];
         $_SESSION['nombredue'] = $mostrar['nombredue'];
         #se hace una consulta de los autos que aun no han pagado
-        $mostrar2 = db_one("SELECT * FROM resguardo WHERE cliente_id = ? AND placas = ? AND pago = 0", "is", $clienteId, $placas);
+        $mostrar2 = db_one("SELECT * FROM resguardo WHERE cliente_id = ? AND placas = ? AND hora_salida IS NULL", "is", $clienteId, $placas);
         if ($mostrar2 != null) {
             #se asignan atributos
             $_SESSION['idresguardo'] = $mostrar2['id'];

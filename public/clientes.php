@@ -19,7 +19,11 @@ if (isset($_POST["crear"])) {
     $nombre = clean_text($_POST["nombre"] ?? "", 120);
     $slug = slugify_cliente($_POST["slug"] ?: $nombre);
 
-    if ($nombre !== "") {
+    if ($nombre === "") {
+        flash("Escribe el nombre del cliente.", "warning");
+    } elseif (db_one("SELECT id FROM clientes WHERE slug = ?", "s", $slug)) {
+        flash("Ya existe un cliente con el identificador " . $slug . ".", "warning");
+    } else {
         db_query("INSERT INTO clientes (nombre, slug, activo) VALUES (?, ?, 1)", "ss", $nombre, $slug);
         $clienteId = (int) mysqli_insert_id($conexion);
         for ($i = 1; $i <= 24; $i++) {

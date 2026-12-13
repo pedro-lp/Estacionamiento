@@ -16,7 +16,13 @@ if (isset($_POST["crear"])) {
     $horarioInicio = $_POST["horario_inicio"] !== "" ? clean_text($_POST["horario_inicio"], 8) : null;
     $horarioFin = $_POST["horario_fin"] !== "" ? clean_text($_POST["horario_fin"], 8) : null;
 
-    if ($nuevoUsuario !== "" && strlen($clave) >= 7) {
+    if ($nuevoUsuario === "" || strlen($clave) < 7) {
+        flash("Verifica el usuario y usa una contrasena de al menos 7 caracteres.", "warning");
+    } elseif (db_one("SELECT id FROM usuarios WHERE Usuario = ?", "s", $nuevoUsuario)) {
+        flash("Ya existe un usuario llamado " . $nuevoUsuario . ".", "warning");
+    } elseif (!db_one("SELECT id FROM clientes WHERE id = ? AND activo = 1", "i", $clienteNuevo)) {
+        flash("El cliente elegido no existe o esta desactivado.", "warning");
+    } else {
         $hash = password_hash($clave, PASSWORD_DEFAULT);
         db_query(
             "INSERT INTO usuarios (Usuario, password, rol_id, cliente_id, horario_inicio, horario_fin, activo) VALUES (?, ?, ?, ?, ?, ?, 1)",
@@ -33,8 +39,6 @@ if (isset($_POST["crear"])) {
         header("Location: adminUsu.php");
         exit();
     }
-
-    flash("Verifica el usuario y usa una contrasena de al menos 7 caracteres.", "warning");
 }
 
 ?>

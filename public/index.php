@@ -20,12 +20,21 @@ if (isset($_POST['add'])) {
         http_response_code(404);
         exit("Cajon no encontrado");
     }
-    $area = clean_text($_POST['area'] ?? '', 10);
-    $situacion = in_array($_POST['situacion'] ?? '', ['disponible', 'ocupado', 'reservado'], true) ? $_POST['situacion'] : 'disponible';
-    db_query("UPDATE cajon SET area = ?, situacion = ? WHERE cliente_id = ? AND id = ?", "ssii", $area, $situacion, $clienteId, $id);
-    audit_log("cajones.editar", "cajon", $id, "Cambio manual de cajon");
+    $area = in_array($_POST['area'] ?? '', ['10m2', '15m2'], true) ? $_POST['area'] : null;
+    $situacion = in_array($_POST['situacion'] ?? '', ['disponible', 'ocupado', 'reservado'], true) ? $_POST['situacion'] : null;
+    // Un cajon con un auto adentro (resguardo abierto) solo se libera cobrando la salida.
+    $abierto = db_one("SELECT id FROM resguardo WHERE cliente_id = ? AND id_cajon = ? AND hora_salida IS NULL", "ii", $clienteId, $id);
+    if ($area === null || $situacion === null) {
+        flash("Area o situacion no validas. No se cambio el cajon.", "warning");
+    } elseif ($abierto && $situacion !== 'ocupado') {
+        flash("El cajon " . $id . " tiene un vehiculo resguardado: cobra la salida en Sacar Vehiculo para liberarlo.", "warning");
+    } else {
+        db_query("UPDATE cajon SET area = ?, situacion = ? WHERE cliente_id = ? AND id = ?", "ssii", $area, $situacion, $clienteId, $id);
+        audit_log("cajones.editar", "cajon", $id, "Cambio manual de cajon: " . $area . ", " . $situacion);
+    }
     mysqli_close($conexion);
-    header("location:index.php");    
+    header("location:index.php");
+    exit();
 }
 ?>
 
@@ -185,7 +194,7 @@ if (isset($_POST['add'])) {
                             #se hace un select
                             $mostrar = db_one("SELECT * FROM cajon WHERE cliente_id = ? AND id = ?", "ii", $clienteId, $i);
                             #se hace un select de los autos que aun no han salido
-                            $mostrar2 = db_one("SELECT placas FROM resguardo WHERE cliente_id = ? AND id_cajon = ? AND pago = 0", "ii", $clienteId, $i);
+                            $mostrar2 = db_one("SELECT placas FROM resguardo WHERE cliente_id = ? AND id_cajon = ? AND hora_salida IS NULL", "ii", $clienteId, $i);
                             #dependiendo la situacion es el color de fondo que asignara?>
                             <td class="parking-space text-white <?php echo h($mostrar['situacion']); ?>">
 
@@ -212,7 +221,7 @@ if (isset($_POST['add'])) {
                             #se hace un select
                             $mostrar = db_one("SELECT * FROM cajon WHERE cliente_id = ? AND id = ?", "ii", $clienteId, $i);
                             #se hace un select de los autos que aun no han salido
-                            $mostrar2 = db_one("SELECT placas FROM resguardo WHERE cliente_id = ? AND id_cajon = ? AND pago = 0", "ii", $clienteId, $i);
+                            $mostrar2 = db_one("SELECT placas FROM resguardo WHERE cliente_id = ? AND id_cajon = ? AND hora_salida IS NULL", "ii", $clienteId, $i);
                             #dependiendo la situacion es el color de fondo que asignara?>
                             <td class="parking-space text-white <?php echo h($mostrar['situacion']); ?>">
                                 <?php echo "Id Cajon = " . h($mostrar['id']) . "<br>";#imprime el cajon
@@ -238,7 +247,7 @@ if (isset($_POST['add'])) {
                             #se hace un select
                             $mostrar = db_one("SELECT * FROM cajon WHERE cliente_id = ? AND id = ?", "ii", $clienteId, $i);
                             #se hace un select de los autos que aun no han salido
-                            $mostrar2 = db_one("SELECT placas FROM resguardo WHERE cliente_id = ? AND id_cajon = ? AND pago = 0", "ii", $clienteId, $i);
+                            $mostrar2 = db_one("SELECT placas FROM resguardo WHERE cliente_id = ? AND id_cajon = ? AND hora_salida IS NULL", "ii", $clienteId, $i);
                             #dependiendo la situacion es el color de fondo que asignara?>
                             <td class="parking-space text-white <?php echo h($mostrar['situacion']); ?>">
                                 <?php echo "Id Cajon = " . h($mostrar['id']) . "<br>";#imprime el cajon

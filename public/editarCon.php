@@ -15,8 +15,21 @@ if (isset($_POST['enviar'])) {
     $color = clean_text($_POST['color'] ?? '', 30);
     $tamano = clean_tamano($_POST['tamano'] ?? 'Chico');
     $nombredue = clean_text($_POST['nombredue'] ?? '', 100);
-    #se hace un update
+    #vehiculo actual (de su cliente, salvo el administrador general)
     if (is_general_admin()) {
+        $actual = db_one("SELECT cliente_id, placas FROM vehiculo WHERE id = ?", "i", $id);
+    } else {
+        $actual = db_one("SELECT cliente_id, placas FROM vehiculo WHERE id = ? AND cliente_id = ?", "ii", $id, current_client_id());
+    }
+    if (!$actual) {
+        flash("El vehiculo no existe.", "warning");
+    } elseif ($placas === '' || $marca === '' || $modelo === '' || $color === '' || $nombredue === '') {
+        flash("Completa todos los datos del vehiculo (las placas solo admiten letras, numeros y guion).", "warning");
+    } elseif ($placas !== $actual['placas'] && db_one("SELECT id FROM vehiculo WHERE cliente_id = ? AND placas = ? AND id <> ?", "isi", $actual['cliente_id'], $placas, $id)) {
+        flash("Ya existe otro vehiculo con las placas " . $placas . ".", "warning");
+    } else {
+        #el vehiculo y su resguardo abierto se actualizan juntos (el resguardo se busca por placas)
+        mysqli_begin_transaction($conexion);
         db_query(
             "UPDATE vehiculo SET marca = ?, modelo = ?, placas = ?, color = ?, tamano = ?, nombredue = ? WHERE id = ?",
             "ssssssi",
@@ -28,21 +41,12 @@ if (isset($_POST['enviar'])) {
             $nombredue,
             $id
         );
-    } else {
-        db_query(
-            "UPDATE vehiculo SET marca = ?, modelo = ?, placas = ?, color = ?, tamano = ?, nombredue = ? WHERE id = ? AND cliente_id = ?",
-            "ssssssii",
-            $marca,
-            $modelo,
-            $placas,
-            $color,
-            $tamano,
-            $nombredue,
-            $id,
-            current_client_id()
-        );
+        if ($placas !== $actual['placas']) {
+            db_query("UPDATE resguardo SET placas = ? WHERE cliente_id = ? AND placas = ? AND hora_salida IS NULL", "sis", $placas, $actual['cliente_id'], $actual['placas']);
+        }
+        mysqli_commit($conexion);
+        audit_log("vehiculos.editar", "vehiculo", $id, "Vehiculo actualizado");
     }
-    audit_log("vehiculos.editar", "vehiculo", $id, "Vehiculo actualizado");
     #se cierra la conexion
     mysqli_close($conexion);
     #se manda a la pagina de administrar
