@@ -5,9 +5,11 @@ if (isset($_POST['enviar'])) {
     verify_csrf();
     $usuario = clean_text($_POST['usuario'] ?? '', 100);
     $clave = (string) ($_POST['clave'] ?? '');
-    $mostrar = authenticate_user($usuario, $clave);
+    $bloqueado = login_bloqueado($usuario);
+    $mostrar = $bloqueado ? null : authenticate_user($usuario, $clave);
     #si se encotnro al menos un registro se pasa a lo demas
     if ($mostrar != null) {
+        login_limpiar_fallos($usuario);
         set_login_session($mostrar);
         audit_log("login", "usuarios", (int) $mostrar["id"], "Inicio de sesion");
         #se manda al index
@@ -15,7 +17,12 @@ if (isset($_POST['enviar'])) {
         exit();
     } else {
         #se imprime un mensaje
-        echo "<script>alert('LOS DATOS SON INCORRECTOS');</script>";
+        if ($bloqueado) {
+            echo "<script>alert('DEMASIADOS INTENTOS. ESPERA 15 MINUTOS');</script>";
+        } else {
+            login_registrar_fallo($usuario);
+            echo "<script>alert('LOS DATOS SON INCORRECTOS');</script>";
+        }
     }
 }
 ?>
