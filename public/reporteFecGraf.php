@@ -8,8 +8,8 @@ require_permission("reportes.ver");
 
 if (isset($_POST['agregar'])) {
     verify_csrf();
-    $_SESSION['fecInicio'] = clean_datetime_local($_POST['fecInicio'] ?? '');
-    $_SESSION['fecFin'] = clean_datetime_local($_POST['fecFin'] ?? '');
+    // Fechas vacias = hoy; si vienen al reves se acomodan.
+    [$_SESSION['fecInicio'], $_SESSION['fecFin']] = rango_reporte((string) ($_POST['fecInicio'] ?? ''), (string) ($_POST['fecFin'] ?? ''));
     header("location:graficas.php");
     exit();
 }

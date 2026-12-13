@@ -1,4 +1,6 @@
 <?php
+// Toda la app opera en hora de Monterrey (horarios de usuarios, llegada, salida y cortes de caja).
+date_default_timezone_set("America/Monterrey");
 // Cabeceras de seguridad basicas (sin CSP: hay scripts en linea, ver docs/DESPLIEGUE.md).
 if (PHP_SAPI !== "cli" && !headers_sent()) {
     header("X-Frame-Options: DENY");
@@ -146,6 +148,21 @@ function clean_role($value): int
     return $exists ? $role : lowest_role_id();
 }
 
+// true si el cambio dejaria al sistema sin ningun administrador general activo (el usuario $id sigue siendo uno solo si conserva rol y estado).
+function dejaria_sin_admin_general(int $id, bool $seguiraSiendoAdmin): bool
+{
+    if ($seguiraSiendoAdmin) {
+        return false;
+    }
+    $otros = db_one(
+        "SELECT COUNT(*) AS n FROM usuarios u INNER JOIN roles r ON r.rol_id = u.rol_id
+          WHERE r.es_admin_general = 1 AND u.activo = 1 AND r.activo = 1 AND u.id <> ?",
+        "i",
+        $id
+    );
+    return (int) ($otros["n"] ?? 0) === 0;
+}
+
 // Rol activo no administrador con menos permisos: el que reciben las cuentas nuevas por omision.
 function lowest_role_id(): int
 {
@@ -181,6 +198,22 @@ function clean_datetime_local(string $value): string
 {
     $date = DateTime::createFromFormat('Y-m-d\TH:i', $value);
     return $date ? $date->format('Y-m-d H:i:s') : date('Y-m-d H:i:s');
+}
+
+// Rango de fechas de los reportes: vacio = hoy completo; si vienen al reves se acomodan; el fin incluye el ultimo minuto.
+function rango_reporte(string $inicio, string $fin): array
+{
+    $ini = DateTime::createFromFormat('Y-m-d\TH:i', $inicio) ?: new DateTime(date('Y-m-d 00:00:00'));
+    $fi = DateTime::createFromFormat('Y-m-d\TH:i', $fin) ?: new DateTime(date('Y-m-d 23:59:59'));
+    if ($ini > $fi) {
+        $tmp = $ini;
+        $ini = $fi;
+        $fi = $tmp;
+    }
+    if ($fi->format('s') === '00' && DateTime::createFromFormat('Y-m-d\TH:i', $fin)) {
+        $fi->setTime((int) $fi->format('H'), (int) $fi->format('i'), 59);
+    }
+    return [$ini->format('Y-m-d H:i:s'), $fi->format('Y-m-d H:i:s')];
 }
 
 function flash(string $message, string $type = "info"): void
@@ -282,10 +315,17 @@ function active_client_id(): int
     if ($actual) {
         return $actual;
     }
-    // Un usuario sin cliente no puede caer en el cliente 1; solo el admin general usa el 1 por omision.
+    // Un usuario sin cliente no puede caer en el cliente 1; solo el admin general usa uno por omision.
     if (!is_general_admin()) {
         http_response_code(403);
         exit("Tu cuenta no tiene un cliente asignado.");
+    }
+    // Por omision, el primer cliente activo (el 1 puede estar desactivado).
+    $primero = db_one("SELECT id, nombre FROM clientes WHERE activo = 1 ORDER BY id LIMIT 1");
+    if ($primero) {
+        $_SESSION["cliente_id"] = (int) $primero["id"];
+        $_SESSION["cliente_nombre"] = $primero["nombre"];
+        return (int) $primero["id"];
     }
     return 1;
 }
@@ -420,7 +460,8 @@ function authenticate_user(string $usuario, string $clave): ?array
            FROM usuarios u
            INNER JOIN roles r ON r.rol_id = u.rol_id
            LEFT JOIN clientes c ON c.id = u.cliente_id
-          WHERE u.Usuario = ? AND u.activo = 1 AND r.activo = 1",
+          WHERE u.Usuario = ? AND u.activo = 1 AND r.activo = 1
+            AND (r.es_admin_general = 1 OR c.activo = 1)",
         "s",
         $usuario
     );
@@ -469,7 +510,9 @@ function refrescar_sesion_usuario(): bool
         "SELECT u.id, u.Usuario, u.rol_id, u.cliente_id, u.horario_inicio, u.horario_fin, r.nombre AS rol_nombre, r.es_admin_general
            FROM usuarios u
            INNER JOIN roles r ON r.rol_id = u.rol_id
-          WHERE u.id = ? AND u.activo = 1 AND r.activo = 1",
+           LEFT JOIN clientes c ON c.id = u.cliente_id
+          WHERE u.id = ? AND u.activo = 1 AND r.activo = 1
+            AND (r.es_admin_general = 1 OR c.activo = 1)",
         "i",
         (int) ($_SESSION["usuario_id"] ?? 0)
     );
@@ -486,6 +529,13 @@ function refrescar_sesion_usuario(): bool
     // El admin general cambia de cliente con el selector; el resto queda fijo al de su cuenta.
     if (!(int) $user["es_admin_general"]) {
         $_SESSION["cliente_id"] = $user["cliente_id"] !== null ? (int) $user["cliente_id"] : null;
+    } elseif (!empty($_SESSION["cliente_id"])) {
+        // Si el cliente elegido se desactivo, se suelta para volver al primer cliente activo.
+        $activo = db_one("SELECT id FROM clientes WHERE id = ? AND activo = 1", "i", (int) $_SESSION["cliente_id"]);
+        if (!$activo) {
+            unset($_SESSION["cliente_id"]);
+            $_SESSION["cliente_nombre"] = "General";
+        }
     }
     $_SESSION["permissions"] = load_permissions((int) $user["rol_id"]);
     $listo = true;

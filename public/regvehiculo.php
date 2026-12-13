@@ -16,21 +16,27 @@ if (isset($_POST['agregar'])) {
     $tamano = clean_tamano($_POST['tamano'] ?? 'Chico');
     $nombredue = clean_text($_POST['nombredue'] ?? '', 100);
 
-    db_query(
-        "INSERT INTO vehiculo (cliente_id, marca, modelo, placas, color, tamano, nombredue) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        "issssss",
-        active_client_id(),
-        $marca,
-        $modelo,
-        $placas,
-        $color,
-        $tamano,
-        $nombredue
-    );
-    audit_log("vehiculos.crear", "vehiculo", null, "Vehiculo registrado: " . $placas);
-
-    header("location:index.php");
-    exit();
+    $clienteVehiculo = active_client_id();
+    if ($placas === '' || $marca === '' || $modelo === '' || $color === '' || $nombredue === '') {
+        flash("Completa todos los datos del vehiculo (las placas solo admiten letras, numeros y guion).", "warning");
+    } elseif (db_one("SELECT id FROM vehiculo WHERE cliente_id = ? AND placas = ?", "is", $clienteVehiculo, $placas)) {
+        flash("Ya existe un vehiculo con las placas " . $placas . ".", "warning");
+    } else {
+        db_query(
+            "INSERT INTO vehiculo (cliente_id, marca, modelo, placas, color, tamano, nombredue) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "issssss",
+            $clienteVehiculo,
+            $marca,
+            $modelo,
+            $placas,
+            $color,
+            $tamano,
+            $nombredue
+        );
+        audit_log("vehiculos.crear", "vehiculo", (int) mysqli_insert_id($conexion), "Vehiculo registrado: " . $placas);
+        header("location:index.php");
+        exit();
+    }
 }
 ?>
 <html lang="es">
@@ -64,7 +70,7 @@ if (isset($_POST['agregar'])) {
                     <?= h($_SESSION['message']) ?>
                     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                 </div>
-            <?php session_unset();
+            <?php unset($_SESSION['message'], $_SESSION['message_type']);
             } ?>
             <!-- formulario de registro-->
             <form action="regvehiculo.php" method="POST" class="card parking-card p-4">
@@ -73,8 +79,9 @@ if (isset($_POST['agregar'])) {
                     <div class="col-lg-6 col-sm-12 mb-3">
                         <!-- se obtiene el id a partir del ultimo registro que se tiene en la base de datos -->
                         ID:<input type="text" name="id" class="form-control" value="<?php
-                                                                                    $mostrar = db_one("SELECT id FROM vehiculo WHERE cliente_id = ? ORDER BY id DESC LIMIT 1", "i", active_client_id());
-                                                                                    echo (($mostrar['id'] ?? 0) + 1);
+                                                                                    // El id es global (no por cliente): se muestra el siguiente de la tabla.
+                                                                                    $mostrar = db_one("SELECT AUTO_INCREMENT AS siguiente FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'vehiculo'");
+                                                                                    echo (int) ($mostrar['siguiente'] ?? 1);
                                                                                     ?>" disabled>
                     </div>
                     <div class="col-lg-6 col-sm-12 mb-3">

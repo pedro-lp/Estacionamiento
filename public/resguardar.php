@@ -114,51 +114,92 @@ echo date('h:i A');
 #verifica si el metodo post trae algo
 if (isset($_POST['agregar'])) {
     verify_csrf();
-    #se incluiye la conexion
-    $_SESSION['cajon'] = clean_cajon_id($_POST['id_cajon'] ?? 0);
-    $_SESSION['horaEntrada'] = clean_text($_POST['hora_llegada'] ?? date("H:i:s"), 8);
-    $lavado = (int) ($_POST['lavado'] ?? 0);
+    #el vehiculo se toma de la base con las placas del formulario (no de la sesion de una consulta anterior)
+    $placas = clean_plate($_POST['placas'] ?? '');
+    $vehiculo = $placas !== '' ? db_one("SELECT * FROM vehiculo WHERE cliente_id = ? AND placas = ?", "is", $clienteId, $placas) : null;
+    $cajon = clean_cajon_id($_POST['id_cajon'] ?? 0);
+    $lavado = (int) ($_POST['lavado'] ?? 0) === 1 ? 1 : 0;
+    #la hora y la fecha de llegada las pone el servidor en el momento de guardar
+    $horaEntrada = date("H:i:s");
+    $fechaEntrada = date("Y-m-d H:i:s");
+    $error = "";
+    if (!$vehiculo) {
+        $error = "El vehiculo no esta registrado. No se creo el resguardo.";
+    } elseif ($cajon === 0) {
+        $error = "Elige un cajon valido. No se creo el resguardo.";
+    }
     $destino = "";
     $archivo = $_FILES['foto'] ?? null;
     #la foto es opcional; si se envia debe pasar todas las validaciones
-    if ($archivo !== null && ($archivo['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+    if ($error === "" && $archivo !== null && ($archivo['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
         try {
             $destino = guardar_foto_subida($archivo, $clienteId);
         } catch (RuntimeException $e) {
-            flash($e->getMessage() . " No se creo el resguardo.", "warning");
-            echo "<script> window.location='resguardar.php'; </script>";
-            exit();
+            $error = $e->getMessage() . " No se creo el resguardo.";
         }
     }
 
-    #primero se registra el resguardo; si falla se borra la foto recien guardada (sin archivos huerfanos)
-    try {
-        db_query(
-            "INSERT INTO resguardo (cliente_id, placas, id_cajon, hora_llegada, fecha, lavado, foto) VALUES (?, ?, ?, ?, NOW(), ?, ?)",
-            "isisis",
-            $clienteId,
-            $_SESSION['placas'],
-            $_SESSION['cajon'],
-            $_SESSION['horaEntrada'],
-            $lavado,
-            $destino
-        );
-    } catch (Throwable $e) {
+    $resguardoId = 0;
+    if ($error === "") {
+        #en una transaccion: el cajon debe estar libre o reservado y el auto no debe tener otro resguardo abierto
+        try {
+            mysqli_begin_transaction($conexion);
+            $estadoCajon = db_one("SELECT situacion FROM cajon WHERE cliente_id = ? AND id = ? FOR UPDATE", "ii", $clienteId, $cajon);
+            $abierto = db_one("SELECT id FROM resguardo WHERE cliente_id = ? AND placas = ? AND hora_salida IS NULL FOR UPDATE", "is", $clienteId, $vehiculo['placas']);
+            if (!$estadoCajon) {
+                $error = "El cajon no existe. No se creo el resguardo.";
+            } elseif ($estadoCajon['situacion'] === 'ocupado') {
+                $error = "El cajon " . $cajon . " ya esta ocupado. No se creo el resguardo.";
+            } elseif ($abierto) {
+                $error = "El vehiculo " . $vehiculo['placas'] . " ya tiene un resguardo abierto. No se creo el resguardo.";
+            } else {
+                db_query(
+                    "INSERT INTO resguardo (cliente_id, placas, id_cajon, hora_llegada, fecha, lavado, foto) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    "isissis",
+                    $clienteId,
+                    $vehiculo['placas'],
+                    $cajon,
+                    $horaEntrada,
+                    $fechaEntrada,
+                    $lavado,
+                    $destino
+                );
+                $resguardoId = (int) mysqli_insert_id($conexion);
+                db_query("UPDATE cajon SET situacion = 'ocupado' WHERE cliente_id = ? AND id = ?", "ii", $clienteId, $cajon);
+            }
+            if ($error === "") {
+                mysqli_commit($conexion);
+            } else {
+                mysqli_rollback($conexion);
+            }
+        } catch (Throwable $e) {
+            mysqli_rollback($conexion);
+            error_log("No se pudo crear el resguardo: " . $e->getMessage());
+            $error = "No se pudo crear el resguardo.";
+        }
+    }
+    if ($error !== "") {
+        #sin resguardo no queda foto huerfana
         if ($destino !== "") {
             @unlink(dirname(__DIR__) . "/storage/" . $destino);
         }
-        error_log("No se pudo crear el resguardo: " . $e->getMessage());
-        flash("No se pudo crear el resguardo.", "danger");
+        flash($error, "warning");
         echo "<script> window.location='resguardar.php'; </script>";
         exit();
     }
-    #se hace la actualizacion en la base de datos
-    db_query("UPDATE cajon SET situacion = 'ocupado' WHERE cliente_id = ? AND id = ?", "ii", $clienteId, $_SESSION['cajon']);
-    audit_log("resguardos.crear", "resguardo", null, "Resguardo creado para " . $_SESSION['placas']);
+    #datos para el ticket (pdfresguardo.php)
+    $_SESSION['id'] = $vehiculo['id'];
+    $_SESSION['marca'] = $vehiculo['marca'];
+    $_SESSION['modelo'] = $vehiculo['modelo'];
+    $_SESSION['placas'] = $vehiculo['placas'];
+    $_SESSION['color'] = $vehiculo['color'];
+    $_SESSION['tamano'] = $vehiculo['tamano'];
+    $_SESSION['nombredue'] = $vehiculo['nombredue'];
+    $_SESSION['cajon'] = $cajon;
+    $_SESSION['horaEntrada'] = $horaEntrada;
+    audit_log("resguardos.crear", "resguardo", $resguardoId, "Resguardo creado para " . $vehiculo['placas'] . " en cajon " . $cajon);
     mysqli_close($conexion);
     echo "<script> window.open('pdfresguardo.php', '_blank'); </script>";
-    //header("location:pdfresguardo.php");
-    //header("Location:index.php");
     #se dirige al index
     echo "<script> window.location='index.php'; </script>";
 }

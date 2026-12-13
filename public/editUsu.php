@@ -21,6 +21,32 @@ if (isset($_POST['enviar'])) {
     $filtro = is_general_admin() ? "" : " AND cliente_id = ? AND rol_id NOT IN " . sql_roles_admin_general();
     $tipoFiltro = is_general_admin() ? "" : "i";
     $paramsFiltro = is_general_admin() ? [] : [$clienteActivo];
+    // Validaciones antes de guardar (cada una avisa y no cambia nada).
+    $motivo = "";
+    if ($usuario === "") {
+        $motivo = "El nombre de usuario no puede quedar vacio.";
+    } elseif ($clave !== '' && strlen($clave) < 7) {
+        $motivo = "La contrasena nueva debe tener al menos 7 caracteres.";
+    } elseif (db_one("SELECT id FROM usuarios WHERE Usuario = ? AND id <> ?", "si", $usuario, $id)) {
+        $motivo = "Ya existe otro usuario llamado " . $usuario . ".";
+    } elseif (!db_one("SELECT id FROM clientes WHERE id = ? AND activo = 1", "i", $clienteId)) {
+        $motivo = "El cliente elegido no existe o esta desactivado.";
+    } elseif ($id === current_user_id() && !$activo) {
+        $motivo = "No puedes desactivar tu propia cuenta.";
+    } else {
+        $rolActual = db_one("SELECT r.es_admin_general FROM usuarios u INNER JOIN roles r ON r.rol_id = u.rol_id WHERE u.id = ?", "i", $id);
+        $rolNuevoInfo = db_one("SELECT es_admin_general FROM roles WHERE rol_id = ?", "i", $rol);
+        $seguiraAdmin = $activo === 1 && $rolNuevoInfo && (int) $rolNuevoInfo["es_admin_general"] === 1;
+        if ($rolActual && (int) $rolActual["es_admin_general"] === 1 && dejaria_sin_admin_general($id, $seguiraAdmin)) {
+            $motivo = "Debe quedar al menos un administrador general activo.";
+        }
+    }
+    if ($motivo !== "") {
+        flash($motivo, "danger");
+        mysqli_close($conexion);
+        header("location: adminUsu.php");
+        exit();
+    }
     if ($clave !== '') {
         #se hace un update con clave nueva
         $hash = password_hash($clave, PASSWORD_DEFAULT);

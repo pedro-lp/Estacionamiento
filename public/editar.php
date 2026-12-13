@@ -28,12 +28,12 @@ if ($mostrar != null) {
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Registrar Vehiculo</title>
+    <title>Editar Cajon</title>
     <!-- Bootstrap CSS -->
     <link rel="stylesheet" href="assets/vendor/bootstrap/bootstrap.min.css">
     <link rel="stylesheet" href="assets/app.css">
     <nav class="navbar navbar-dark parking-navbar justify-content-between">
-        <a class="navbar-brand text-white" href="?">Registrar Vehiculo</a>
+        <a class="navbar-brand text-white" href="?id=<?php echo (int) $id; ?>">Editar Cajon</a>
     </nav>
 </head>
 <!-- cuerpo de la pagina-->
@@ -72,15 +72,15 @@ if ($mostrar != null) {
                     <label class="input-group-text" for="situacion">Situacion: </label>
                     <select name="situacion" id="situacion" class="form-select">
                         <option value="<?php echo h(chop($situacion)); ?>"><?php echo h(chop($situacion)); ?></option>
-                        <?php if (chop($situacion) == "ocupado") { ?>
-                            <option value="disponible">disponible</option>
-                        <?php  } else if (chop($situacion) == "disponible") { ?>
-                            <option value="ocupado">ocupado</option>
-                        <?php  } ?>
+                        <?php foreach (['disponible', 'ocupado', 'reservado'] as $otra) {
+                            if ($otra !== chop($situacion)) { ?>
+                            <option value="<?php echo $otra; ?>"><?php echo $otra; ?></option>
+                        <?php }
+                        } ?>
                     </select>
                 </div>
                 <!-- boton enviar -->
-                <input type="submit" class="btn btn-success" name="add" value="Agregar Vehiculo">
+                <input type="submit" class="btn btn-success" name="add" value="Guardar cajon">
                 <!-- boton regresar -->
                 <a class="btn btn-warning" href="index.php">regresar</a>
             </form>

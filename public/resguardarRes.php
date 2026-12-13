@@ -89,16 +89,40 @@ echo date('h:i A');
 #verifica si el metodo post trae algo
 if (isset($_POST['agregar'])) {
     verify_csrf();
-    #se incluiye la conexion
-    $_SESSION['cajon'] = clean_cajon_id($_POST['id_cajon'] ?? 0);
-    #se hace la actualizacion en la base de datos
-    db_query("UPDATE cajon SET situacion = 'reservado' WHERE cliente_id = ? AND id = ?", "ii", $clienteId, $_SESSION['cajon']);
-    audit_log("resguardos.reservar", "cajon", $_SESSION['cajon'], "Cajon reservado para " . ($_SESSION["placas"] ?? ""));
+    #el vehiculo se toma de la base con las placas del formulario (no de la sesion de una consulta anterior)
+    $placas = clean_plate($_POST['placas'] ?? '');
+    $vehiculo = $placas !== '' ? db_one("SELECT * FROM vehiculo WHERE cliente_id = ? AND placas = ?", "is", $clienteId, $placas) : null;
+    $cajon = clean_cajon_id($_POST['id_cajon'] ?? 0);
+    $error = "";
+    if (!$vehiculo) {
+        $error = "El vehiculo no esta registrado. No se hizo la reserva.";
+    } elseif ($cajon === 0) {
+        $error = "Elige un cajon valido. No se hizo la reserva.";
+    } else {
+        #solo un cajon disponible se puede reservar (uno ocupado o ya reservado no se pisa)
+        $stmt = db_query("UPDATE cajon SET situacion = 'reservado' WHERE cliente_id = ? AND id = ? AND situacion = 'disponible'", "ii", $clienteId, $cajon);
+        if (mysqli_stmt_affected_rows($stmt) !== 1) {
+            $error = "El cajon " . $cajon . " ya no esta disponible. No se hizo la reserva.";
+        }
+    }
+    if ($error !== "") {
+        flash($error, "warning");
+        echo "<script> window.location='resguardarRes.php'; </script>";
+        exit();
+    }
+    #datos para el comprobante (reservarpdf.php)
+    $_SESSION['id'] = $vehiculo['id'];
+    $_SESSION['marca'] = $vehiculo['marca'];
+    $_SESSION['modelo'] = $vehiculo['modelo'];
+    $_SESSION['placas'] = $vehiculo['placas'];
+    $_SESSION['color'] = $vehiculo['color'];
+    $_SESSION['tamano'] = $vehiculo['tamano'];
+    $_SESSION['nombredue'] = $vehiculo['nombredue'];
+    $_SESSION['cajon'] = $cajon;
+    audit_log("resguardos.reservar", "cajon", $cajon, "Cajon reservado para " . $vehiculo['placas']);
     mysqli_close($conexion);
     #se abre una nueva ventana para poder generar el pdf
     echo "<script> window.open('reservarpdf.php', '_blank'); </script>";
-    //header("location:pdfresguardo.php");
-    //header("Location:index.php");
     #se dirige al index
     echo "<script> window.location='index.php'; </script>";
 }

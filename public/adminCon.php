@@ -22,6 +22,9 @@ require_permission("vehiculos.ver");
 <body class="parking-app">
 
     <div class="container p-4">
+        <?php if (isset($_SESSION['message'])) { ?>
+            <div class="alert alert-<?php echo h(alert_type($_SESSION['message_type'] ?? '')); ?>"><?php echo h($_SESSION['message']); ?></div>
+        <?php unset($_SESSION['message'], $_SESSION['message_type']); } ?>
         <!-- boton registrar -->
         <div class="col">
             <?php if (can("vehiculos.crear")) { ?><a class="btn btn-accent" href="regvehiculo.php">Registrar Vehiculo</a><?php } ?>
