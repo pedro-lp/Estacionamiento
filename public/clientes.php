@@ -11,6 +11,10 @@ function slugify_cliente(string $nombre): string
 
 if (isset($_POST["crear"])) {
     require_permission("clientes.crear");
+    if (!is_general_admin()) {
+        http_response_code(403);
+        exit("Solo el administrador general puede administrar clientes.");
+    }
     verify_csrf();
     $nombre = clean_text($_POST["nombre"] ?? "", 120);
     $slug = slugify_cliente($_POST["slug"] ?: $nombre);
@@ -31,6 +35,10 @@ if (isset($_POST["crear"])) {
 
 if (isset($_POST["toggle"])) {
     require_permission("clientes.editar");
+    if (!is_general_admin()) {
+        http_response_code(403);
+        exit("Solo el administrador general puede administrar clientes.");
+    }
     verify_csrf();
     $id = (int) $_POST["id"];
     $activo = (int) $_POST["activo"] === 1 ? 0 : 1;
