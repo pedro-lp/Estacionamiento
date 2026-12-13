@@ -158,6 +158,13 @@ if (isset($_POST['add'])) {
                     </div>
                 <?php
                 }
+                if (can("resguardos.cobrar")) {
+                ?>
+                    <div class="col">
+                        <a class="btn btn-outline-success" href="pagos.php">Historial de cobros</a>
+                    </div>
+                <?php
+                }
                 if (can("bitacora.ver")) {
                 ?>
                     <div class="col">
