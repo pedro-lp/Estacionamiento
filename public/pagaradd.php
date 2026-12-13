@@ -68,7 +68,7 @@ $clienteId = active_client_id();
                             <?php if ($_SESSION['foto'] != null) {   ?>
                                 <!-- se muestra la fotografia -->
                                 <label class="form-control" >Foto del Vehiculo:</label>
-                                 <img src="<?php echo h($_SESSION['foto']) ?>" width="300" class="d-inline-block align-top" alt="" loading="lazy">
+                                 <img src="foto.php?id=<?php echo (int) $_SESSION['idresguardo']; ?>" width="300" class="d-inline-block align-top" alt="" loading="lazy">
                             <?php
                             } ?>
                         </div>                        
@@ -117,9 +117,6 @@ if (isset($_POST['agregar'])) {
     mysqli_close($conexion);
     #se abre una nueva ventana para poer generar el pdf
     echo "<script> window.open('generarpdf.php', '_blank'); </script>";
-    foreach ($_SESSION as $valor) {
-        echo $valor . ',';
-    }
     #se dirige al index
     echo "<script> window.location='index.php'; </script>";
 }

@@ -225,6 +225,9 @@ function chat_personal_requerir(): void
     if (!isset($_SESSION["usuario"], $_SESSION["rol"], $_SESSION["usuario_id"])) {
         chat_json(401, ["error" => "Sesion requerida"]);
     }
+    if (!refrescar_sesion_usuario()) {
+        chat_json(401, ["error" => "Sesion requerida"]);
+    }
     if (!user_is_within_schedule($_SESSION["horario_inicio"] ?? null, $_SESSION["horario_fin"] ?? null) || !can("chat.atender")) {
         chat_json(403, ["error" => "Sin permiso"]);
     }

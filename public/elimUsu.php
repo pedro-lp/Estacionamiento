@@ -14,7 +14,7 @@ $id = (int) ($_POST['id'] ?? 0);
 if (is_general_admin()) {
     db_query("DELETE FROM usuarios WHERE id = ?", "i", $id);
 } else {
-    db_query("DELETE FROM usuarios WHERE id = ? AND cliente_id = ?", "ii", $id, current_client_id());
+    db_query("DELETE FROM usuarios WHERE id = ? AND cliente_id = ? AND rol_id NOT IN " . sql_roles_admin_general(), "ii", $id, current_client_id());
 }
 audit_log("usuarios.eliminar", "usuarios", $id, "Usuario eliminado");
 #se cierra la conexion

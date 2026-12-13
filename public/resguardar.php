@@ -38,8 +38,8 @@ $clienteId = active_client_id();
         <br>
         <div align="center">
             <?php if (isset($_SESSION['message'])) { ?>
-                <div class="alert alert-<?= $_SESSION['message_type']; ?> alert-dismissible fade show" role="alert">
-                    <?= $_SESSION['message'] ?>
+                <div class="alert alert-<?= h(alert_type($_SESSION['message_type'] ?? '')); ?> alert-dismissible fade show" role="alert">
+                    <?= h($_SESSION['message']) ?>
                     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                 </div>
             <?php unset($_SESSION['message'], $_SESSION['message_type']);
@@ -118,13 +118,17 @@ if (isset($_POST['agregar'])) {
     $_SESSION['cajon'] = clean_cajon_id($_POST['id_cajon'] ?? 0);
     $_SESSION['horaEntrada'] = clean_text($_POST['hora_llegada'] ?? date("H:i:s"), 8);
     $lavado = (int) ($_POST['lavado'] ?? 0);
-    $foto = $_FILES['foto']['tmp_name'] ?? '';
-    #se copia la fotografia 
-    $nombreFoto = basename($_FILES['foto']['name'] ?? '');
-    $destino = $nombreFoto !== '' ? "img/" . preg_replace('/[^A-Za-z0-9._-]/', '_', $nombreFoto) : "";
-    #se verifica  si se movio la foto
-    if ($foto === '' || $destino === '' || !move_uploaded_file($foto, $destino)) {
-        $destino = "";
+    $destino = "";
+    $archivo = $_FILES['foto'] ?? null;
+    #la foto es opcional; si se envia debe pasar todas las validaciones
+    if ($archivo !== null && ($archivo['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+        try {
+            $destino = guardar_foto_subida($archivo, $clienteId);
+        } catch (RuntimeException $e) {
+            flash($e->getMessage() . " No se creo el resguardo.", "warning");
+            echo "<script> window.location='resguardar.php'; </script>";
+            exit();
+        }
     }
 
     #se hace la actualizacion en la base de datos

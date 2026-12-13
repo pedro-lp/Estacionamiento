@@ -1,10 +1,22 @@
 <?php
+// Cabeceras de seguridad basicas (sin CSP: hay scripts en linea, ver docs/DESPLIEGUE.md).
+if (PHP_SAPI !== "cli" && !headers_sent()) {
+    header("X-Frame-Options: DENY");
+    header("X-Content-Type-Options: nosniff");
+    header("Referrer-Policy: same-origin");
+}
+
 // Las paginas publicas (chat de ayuda) definen esta constante para no abrir sesion.
 if (!defined("ESTACIONAMIENTO_SIN_SESION") && session_status() === PHP_SESSION_NONE) {
     $esHttps = (!empty($_SERVER["HTTPS"]) && $_SERVER["HTTPS"] !== "off")
         || (($_SERVER["HTTP_X_FORWARDED_PROTO"] ?? "") === "https");
     ini_set("session.use_strict_mode", "1");
     ini_set("session.use_only_cookies", "1");
+    ini_set("session.use_trans_sid", "0");
+    // Con HTTPS la cookie lleva prefijo __Host- (sin Domain, Path=/, Secure).
+    if ($esHttps) {
+        session_name("__Host-PHPSESSID");
+    }
     session_set_cookie_params([
         "lifetime" => 0,
         "path" => "/",
@@ -13,6 +25,13 @@ if (!defined("ESTACIONAMIENTO_SIN_SESION") && session_status() === PHP_SESSION_N
         "samesite" => "Lax",
     ]);
     session_start();
+    // Expira la sesion tras 30 minutos de inactividad.
+    if (isset($_SESSION["ultimo"]) && time() - (int) $_SESSION["ultimo"] > 1800) {
+        session_unset();
+        session_destroy();
+        session_start();
+    }
+    $_SESSION["ultimo"] = time();
 }
 
 // Dependencias de Composer (FPDF). vendor/ no se versiona: se instala con composer install.
@@ -116,7 +135,11 @@ function clean_plate(string $value): string
 function clean_role($value): int
 {
     $role = (int) $value;
-    $exists = db_one("SELECT rol_id FROM roles WHERE rol_id = ? AND activo = 1", "i", $role);
+    $exists = db_one("SELECT rol_id, es_admin_general FROM roles WHERE rol_id = ? AND activo = 1", "i", $role);
+    // Solo el administrador general puede asignar roles de administrador general.
+    if ($exists && (int) $exists["es_admin_general"] === 1 && !is_general_admin()) {
+        return lowest_role_id();
+    }
     return $exists ? $role : lowest_role_id();
 }
 
@@ -252,7 +275,29 @@ function active_client_id(): int
         }
     }
 
-    return current_client_id() ?: 1;
+    $actual = current_client_id();
+    if ($actual) {
+        return $actual;
+    }
+    // Un usuario sin cliente no puede caer en el cliente 1; solo el admin general usa el 1 por omision.
+    if (!is_general_admin()) {
+        http_response_code(403);
+        exit("Tu cuenta no tiene un cliente asignado.");
+    }
+    return 1;
+}
+
+// Tipo de alerta Bootstrap permitido para los mensajes flash.
+function alert_type($type): string
+{
+    $type = (string) $type;
+    return in_array($type, ["success", "info", "warning", "danger"], true) ? $type : "info";
+}
+
+// Ids de roles de administrador general (un usuario de cliente no debe verlos ni editarlos).
+function sql_roles_admin_general(): string
+{
+    return "(SELECT rol_id FROM roles WHERE es_admin_general = 1)";
 }
 
 function is_general_admin(): bool
@@ -408,12 +453,154 @@ function authenticate_user(string $usuario, string $clave): ?array
     return null;
 }
 
+// Vuelve a leer usuario, rol, cliente y permisos desde la base en cada pagina protegida.
+// Devuelve false si la cuenta o el rol ya no estan activos.
+function refrescar_sesion_usuario(): bool
+{
+    static $listo = false;
+    if ($listo) {
+        return true;
+    }
+
+    $user = db_one(
+        "SELECT u.id, u.Usuario, u.rol_id, u.cliente_id, u.horario_inicio, u.horario_fin, r.nombre AS rol_nombre, r.es_admin_general
+           FROM usuarios u
+           INNER JOIN roles r ON r.rol_id = u.rol_id
+          WHERE u.id = ? AND u.activo = 1 AND r.activo = 1",
+        "i",
+        (int) ($_SESSION["usuario_id"] ?? 0)
+    );
+    if (!$user) {
+        return false;
+    }
+
+    $_SESSION["usuario"] = $user["Usuario"];
+    $_SESSION["rol"] = (int) $user["rol_id"];
+    $_SESSION["rol_nombre"] = $user["rol_nombre"];
+    $_SESSION["admin_general"] = (int) $user["es_admin_general"];
+    $_SESSION["horario_inicio"] = $user["horario_inicio"];
+    $_SESSION["horario_fin"] = $user["horario_fin"];
+    // El admin general cambia de cliente con el selector; el resto queda fijo al de su cuenta.
+    if (!(int) $user["es_admin_general"]) {
+        $_SESSION["cliente_id"] = $user["cliente_id"] !== null ? (int) $user["cliente_id"] : null;
+    }
+    $_SESSION["permissions"] = load_permissions((int) $user["rol_id"]);
+    $listo = true;
+    return true;
+}
+
 function require_login(): void
 {
     if (!isset($_SESSION['usuario'], $_SESSION['rol'], $_SESSION["usuario_id"])) {
         header("Location: login.php");
         exit();
     }
+
+    if (!refrescar_sesion_usuario()) {
+        session_unset();
+        session_destroy();
+        header("Location: login.php");
+        exit();
+    }
+}
+
+// HMAC de la IP con APP_SECRET (nunca se guarda la IP en claro). Vacio si no hay secreto.
+function login_ip_hash(): string
+{
+    $secret = (string) config_value("APP_SECRET", "");
+    if ($secret === "" || $secret === "cambia-este-valor") {
+        return "";
+    }
+    return hash_hmac("sha256", (string) ($_SERVER["REMOTE_ADDR"] ?? ""), $secret);
+}
+
+// true si hay 5 o mas fallos en los ultimos 15 minutos para esta IP y usuario.
+function login_bloqueado(string $usuario): bool
+{
+    $ip = login_ip_hash();
+    if ($ip === "") {
+        error_log("Login: APP_SECRET no configurado, sin limite de intentos");
+        return false;
+    }
+    try {
+        $row = db_one(
+            "SELECT COUNT(*) AS n FROM login_intentos WHERE ip_hash = ? AND usuario = ? AND creado_en > (NOW() - INTERVAL 15 MINUTE)",
+            "ss",
+            $ip,
+            strtolower($usuario)
+        );
+        return $row && (int) $row["n"] >= 5;
+    } catch (Throwable $e) {
+        error_log("Login: tabla login_intentos no disponible: " . $e->getMessage());
+        return false;
+    }
+}
+
+function login_registrar_fallo(string $usuario): void
+{
+    $ip = login_ip_hash();
+    if ($ip === "") {
+        return;
+    }
+    try {
+        db_query("INSERT INTO login_intentos (ip_hash, usuario, creado_en) VALUES (?, ?, NOW())", "ss", $ip, strtolower($usuario));
+        db_query("DELETE FROM login_intentos WHERE creado_en < (NOW() - INTERVAL 1 DAY)");
+    } catch (Throwable $e) {
+        error_log("Login: no se pudo registrar el intento: " . $e->getMessage());
+    }
+}
+
+function login_limpiar_fallos(string $usuario): void
+{
+    $ip = login_ip_hash();
+    if ($ip === "") {
+        return;
+    }
+    try {
+        db_query("DELETE FROM login_intentos WHERE ip_hash = ? AND usuario = ?", "ss", $ip, strtolower($usuario));
+    } catch (Throwable $e) {
+        error_log("Login: no se pudo limpiar intentos: " . $e->getMessage());
+    }
+}
+
+// Valida y guarda una foto subida en storage/fotos/<cliente_id>/ (fuera de public/).
+// Devuelve la ruta relativa "fotos/<cliente_id>/<nombre>" o lanza RuntimeException con el motivo.
+function guardar_foto_subida(array $archivo, int $clienteId): string
+{
+    $mapa = ["image/jpeg" => "jpg", "image/png" => "png", "image/gif" => "gif"];
+    $tmp = (string) ($archivo["tmp_name"] ?? "");
+
+    $error = $archivo["error"] ?? UPLOAD_ERR_NO_FILE;
+    if ($error === UPLOAD_ERR_INI_SIZE || $error === UPLOAD_ERR_FORM_SIZE) {
+        throw new RuntimeException("La foto pesa mas de 5 MB.");
+    }
+    if ($error !== UPLOAD_ERR_OK || $tmp === "" || !is_uploaded_file($tmp)) {
+        throw new RuntimeException("No se pudo recibir la foto.");
+    }
+    if ((int) ($archivo["size"] ?? 0) > 5 * 1024 * 1024 || filesize($tmp) > 5 * 1024 * 1024) {
+        throw new RuntimeException("La foto pesa mas de 5 MB.");
+    }
+
+    $finfo = new finfo(FILEINFO_MIME_TYPE);
+    $mime = (string) $finfo->file($tmp);
+    $info = @getimagesize($tmp);
+    if (!isset($mapa[$mime]) || $info === false || ($info["mime"] ?? "") !== $mime) {
+        throw new RuntimeException("La foto debe ser una imagen JPG, PNG o GIF valida.");
+    }
+
+    $dir = __DIR__ . "/storage/fotos/" . $clienteId;
+    if (!is_dir($dir) && !mkdir($dir, 0750, true) && !is_dir($dir)) {
+        throw new RuntimeException("No se pudo guardar la foto.");
+    }
+    @chmod($dir, 0750);
+
+    $nombre = bin2hex(random_bytes(16)) . "." . $mapa[$mime];
+    if (!move_uploaded_file($tmp, $dir . "/" . $nombre)) {
+        throw new RuntimeException("No se pudo guardar la foto.");
+    }
+    chmod($dir . "/" . $nombre, 0640);
+
+    return "fotos/" . $clienteId . "/" . $nombre;
 }
 }
 ?>

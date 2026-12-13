@@ -71,7 +71,7 @@ if (isset($_POST["crear"])) {
                     <div class="mb-3 col-md-4">
                         <label for="rol">Rol</label>
                         <select class="form-control" name="rol" id="rol">
-                            <?php foreach (db_all("SELECT rol_id, nombre FROM roles WHERE activo = 1 ORDER BY rol_id") as $rolRow) { ?>
+                            <?php foreach (db_all("SELECT rol_id, nombre FROM roles WHERE activo = 1" . (is_general_admin() ? "" : " AND es_admin_general = 0") . " ORDER BY rol_id") as $rolRow) { ?>
                                 <option value="<?php echo (int) $rolRow["rol_id"]; ?>"><?php echo h($rolRow["nombre"]); ?></option>
                             <?php } ?>
                         </select>

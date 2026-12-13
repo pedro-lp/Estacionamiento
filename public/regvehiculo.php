@@ -60,8 +60,8 @@ if (isset($_POST['agregar'])) {
         <br>
         <div align="center">
             <?php if (isset($_SESSION['message'])) { ?>
-                <div class="alert alert-<?= $_SESSION['message_type']; ?> alert-dismissible fade show" role="alert">
-                    <?= $_SESSION['message'] ?>
+                <div class="alert alert-<?= h(alert_type($_SESSION['message_type'] ?? '')); ?> alert-dismissible fade show" role="alert">
+                    <?= h($_SESSION['message']) ?>
                     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                 </div>
             <?php session_unset();
