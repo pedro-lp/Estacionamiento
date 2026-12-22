@@ -73,13 +73,19 @@ if ($mostrar != null) {
                     <label class="input-group-text" for="situacion">Situacion: </label>
                     <select name="situacion" id="situacion" class="form-select">
                         <option value="<?php echo h(chop($situacion)); ?>"><?php echo h(chop($situacion)); ?></option>
-                        <?php foreach (['disponible', 'ocupado', 'reservado'] as $otra) {
+                        <?php foreach (['disponible', 'ocupado'] as $otra) {
                             if ($otra !== chop($situacion)) { ?>
                             <option value="<?php echo $otra; ?>"><?php echo $otra; ?></option>
                         <?php }
                         } ?>
                     </select>
                 </div>
+                <?php if (db_one("SELECT id FROM reservas WHERE cliente_id = ? AND cajon_id = ? AND estado = 'activa'", "ii", active_client_id(), $id)) { ?>
+                    <div class="form-check mb-3">
+                        <input class="form-check-input" type="checkbox" name="cancelar_reserva" value="1" id="cancelar_reserva">
+                        <label class="form-check-label" for="cancelar_reserva">Cancelar la reserva activa de este cajon</label>
+                    </div>
+                <?php } ?>
                 <!-- boton enviar -->
                 <input type="submit" class="btn btn-success" name="add" value="Guardar cajon">
                 <!-- boton regresar -->

@@ -226,7 +226,10 @@ ok(uno("SELECT situacion FROM cajon WHERE cliente_id=1 AND id=5") === "ocupado",
 $adm->enviar("index.php?cliente_id=1", "index.php", ["add" => 1, "id" => 8, "area" => "<b>x</b>", "situacion" => "reservado"]);
 ok(uno("SELECT area FROM cajon WHERE cliente_id=1 AND id=8") === "10m2" && uno("SELECT situacion FROM cajon WHERE cliente_id=1 AND id=8") === "disponible", "cajon: un area que no sea 10m2 o 15m2 se rechaza sin cambiar nada");
 $adm->enviar("index.php?cliente_id=1", "index.php", ["add" => 1, "id" => 8, "area" => "10m2", "situacion" => "reservado"]);
-ok(uno("SELECT situacion FROM cajon WHERE cliente_id=1 AND id=8") === "reservado", "cajon: se puede reservar a mano un cajon libre");
+ok(uno("SELECT situacion FROM cajon WHERE cliente_id=1 AND id=8") === "disponible", "cajon: 'reservado' no se pone a mano (solo lo hace la reserva)");
+$adm->enviar("index.php?cliente_id=1", "index.php", ["add" => 1, "id" => 8, "area" => "10m2", "situacion" => "ocupado"]);
+ok(uno("SELECT situacion FROM cajon WHERE cliente_id=1 AND id=8") === "disponible", "cajon: 'ocupado' a mano se rechaza si no hay resguardo abierto");
+q("UPDATE cajon SET situacion='reservado' WHERE cliente_id=1 AND id=8");
 $adm->pedir("editar.php?id=8");
 ok(strpos($adm->ultimo, 'value="disponible"') !== false, "cajon: un cajon reservado se puede liberar desde la pantalla de edicion");
 ok(strpos($adm->ultimo, 'Agregar Vehiculo') === false, "cajon: la pantalla de edicion no dice 'Agregar Vehiculo'");
@@ -588,6 +591,40 @@ $idCCC = (int) uno("SELECT id FROM vehiculo WHERE cliente_id=1 AND placas='CCC3'
 $adm->enviar("editarCon.php?id=$idCCC", "editarCon.php", ["enviar" => 1, "id" => $idCCC, "marca" => "M", "modelo" => "X", "placas" => "CCC3", "color" => "negro", "tamano" => "Grande", "nombredue" => "Cris"]);
 ok(uno("SELECT tamano FROM vehiculo WHERE id=$idCCC") === "Chico", "vehiculos: no se cambia a Grande si esta resguardado en un cajon de 10 m2");
 q("UPDATE vehiculo SET placas='AAA1' WHERE id=$idAAA");
+
+// Edicion manual: bloqueo y reserva activa.
+reset_op();
+q("UPDATE cajon SET bloqueado=1, situacion='ocupado' WHERE cliente_id=1 AND id=7");
+$adm->enviar("index.php?cliente_id=1", "index.php", ["add" => 1, "id" => 7, "area" => "10m2", "situacion" => "disponible"]);
+ok(uno("SELECT situacion FROM cajon WHERE cliente_id=1 AND id=7") === "ocupado", "cajon: un cajon bloqueado no cambia de estado sin quitar antes el bloqueo");
+q("UPDATE cajon SET bloqueado=0, situacion='disponible' WHERE cliente_id=1 AND id=7");
+reset_op();
+reservar($c1, "AAA1", 3);
+$adm->enviar("index.php?cliente_id=1", "index.php", ["add" => 1, "id" => 3, "area" => "10m2", "situacion" => "disponible"]);
+ok(uno("SELECT situacion FROM cajon WHERE cliente_id=1 AND id=3") === "reservado" && uno("SELECT estado FROM reservas WHERE placas='AAA1'") === "activa", "cajon: con reserva activa no se cambia de estado sin cancelarla explicitamente");
+$adm->enviar("index.php?cliente_id=1", "index.php", ["add" => 1, "id" => 3, "area" => "10m2", "situacion" => "disponible", "cancelar_reserva" => 1]);
+ok(uno("SELECT situacion FROM cajon WHERE cliente_id=1 AND id=3") === "disponible" && uno("SELECT estado FROM reservas WHERE placas='AAA1'") === "cancelada", "cajon: cancelando la reserva explicitamente el cajon queda disponible");
+reset_op();
+resguardar($c1, "AAA1", 6);
+$adm->enviar("index.php?cliente_id=1", "index.php", ["add" => 1, "id" => 6, "area" => "10m2", "situacion" => "ocupado"]);
+ok(uno("SELECT situacion FROM cajon WHERE cliente_id=1 AND id=6") === "ocupado", "cajon: 'ocupado' se acepta con resguardo abierto");
+
+// Eliminar vehiculo: reserva activa se cancela y libera el cajon; con resguardo abierto no se borra.
+reset_op();
+q("INSERT INTO vehiculo (cliente_id, marca, modelo, placas, color, tamano, nombredue) VALUES (1,'M','X','ZZZ8','rojo','Chico','Zeta')");
+$idZ = (int) uno("SELECT id FROM vehiculo WHERE cliente_id=1 AND placas='ZZZ8'");
+reservar($c1, "ZZZ8", 10);
+$adm->enviar("adminCon.php", "elimCon.php", ["id" => $idZ]);
+ok(uno("SELECT COUNT(*) FROM vehiculo WHERE id=$idZ") == 0 && uno("SELECT estado FROM reservas WHERE placas='ZZZ8'") === "cancelada" && uno("SELECT situacion FROM cajon WHERE cliente_id=1 AND id=10") === "disponible", "eliminar vehiculo: su reserva activa se cancela y el cajon queda disponible");
+ok(uno("SELECT COUNT(*) FROM bitacora WHERE accion='reservas.cancelar' AND entidad_id=10") >= 1, "eliminar vehiculo: la cancelacion de la reserva queda en bitacora");
+q("INSERT INTO vehiculo (cliente_id, marca, modelo, placas, color, tamano, nombredue) VALUES (1,'M','X','ZZZ8','rojo','Chico','Zeta')");
+$idZ = (int) uno("SELECT id FROM vehiculo WHERE cliente_id=1 AND placas='ZZZ8'");
+reset_op();
+resguardar($c1, "ZZZ8", 11);
+$adm->enviar("adminCon.php", "elimCon.php", ["id" => $idZ]);
+ok(uno("SELECT COUNT(*) FROM vehiculo WHERE id=$idZ") == 1 && uno("SELECT situacion FROM cajon WHERE cliente_id=1 AND id=11") === "ocupado", "eliminar vehiculo: con resguardo abierto no se borra");
+reset_op();
+q("DELETE FROM vehiculo WHERE id=$idZ");
 
 // Buscadores: ninguna pagina se indexa (incluida la ayuda publica) y robots.txt lo prohibe todo.
 $anon = new Cliente();

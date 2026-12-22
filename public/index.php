@@ -66,19 +66,39 @@ if (isset($_POST['add'])) {
     }
     $area = in_array($_POST['area'] ?? '', ['10m2', '15m2'], true) ? $_POST['area'] : null;
     $situacion = in_array($_POST['situacion'] ?? '', ['disponible', 'ocupado', 'reservado'], true) ? $_POST['situacion'] : null;
-    // Un cajon con un auto adentro (resguardo abierto) solo se libera cobrando la salida.
-    $abierto = db_one("SELECT id FROM resguardo WHERE cliente_id = ? AND id_cajon = ? AND hora_salida IS NULL", "ii", $clienteId, $id);
-    if ($area === null || $situacion === null) {
-        flash("Area o situacion no validas. No se cambio el cajon.", "warning");
-    } elseif ($abierto && $situacion !== 'ocupado') {
-        flash("El cajon " . $id . " tiene un vehiculo resguardado: cobra la salida en Sacar Vehiculo para liberarlo.", "warning");
-    } else {
-        db_query("UPDATE cajon SET area = ?, situacion = ? WHERE cliente_id = ? AND id = ?", "ssii", $area, $situacion, $clienteId, $id);
-        // Un cajon que ya no esta 'reservado' pierde su reserva activa.
-        if ($situacion !== 'reservado') {
-            db_query("UPDATE reservas SET estado = 'cancelada' WHERE cliente_id = ? AND cajon_id = ? AND estado = 'activa'", "ii", $clienteId, $id);
+    $cancelarReserva = !empty($_POST['cancelar_reserva']);
+    try {
+        mysqli_begin_transaction($conexion);
+        $actual = db_one("SELECT situacion, bloqueado FROM cajon WHERE cliente_id = ? AND id = ? FOR UPDATE", "ii", $clienteId, $id);
+        // Un cajon con un auto adentro (resguardo abierto) solo se libera cobrando la salida.
+        $abierto = db_one("SELECT id FROM resguardo WHERE cliente_id = ? AND id_cajon = ? AND hora_salida IS NULL", "ii", $clienteId, $id);
+        $reservada = db_one("SELECT id, placas FROM reservas WHERE cliente_id = ? AND cajon_id = ? AND estado = 'activa' FOR UPDATE", "ii", $clienteId, $id);
+        if ($area === null || $situacion === null) {
+            flash("Area o situacion no validas. No se cambio el cajon.", "warning");
+        } elseif ($abierto && $situacion !== 'ocupado') {
+            flash("El cajon " . $id . " tiene un vehiculo resguardado: cobra la salida en Sacar Vehiculo para liberarlo.", "warning");
+        } elseif ($situacion === 'ocupado' && !$abierto) {
+            flash("El cajon " . $id . " no tiene un vehiculo resguardado: solo se marca ocupado al resguardar. No se cambio el cajon.", "warning");
+        } elseif ($situacion === 'reservado' && $actual['situacion'] !== 'reservado') {
+            flash("Un cajon no se marca reservado a mano: usa Reservar. No se cambio el cajon.", "warning");
+        } elseif ((int) $actual['bloqueado'] === 1 && $situacion !== $actual['situacion']) {
+            flash("El cajon " . $id . " esta bloqueado: quita antes el bloqueo (con su motivo) para cambiar su situacion.", "warning");
+        } elseif ($reservada && $situacion !== 'reservado' && !$cancelarReserva) {
+            flash("El cajon " . $id . " tiene una reserva activa: cancela la reserva explicitamente para cambiar su situacion.", "warning");
+        } else {
+            db_query("UPDATE cajon SET area = ?, situacion = ? WHERE cliente_id = ? AND id = ?", "ssii", $area, $situacion, $clienteId, $id);
+            // Un cajon que ya no esta 'reservado' pierde su reserva activa (solo con cancelacion explicita).
+            if ($situacion !== 'reservado' && $reservada) {
+                db_query("UPDATE reservas SET estado = 'cancelada' WHERE cliente_id = ? AND cajon_id = ? AND estado = 'activa'", "ii", $clienteId, $id);
+                audit_log("reservas.cancelar", "cajon", $id, "Reserva cancelada al editar el cajon: " . $reservada['placas']);
+            }
+            audit_log("cajones.editar", "cajon", $id, "Cambio manual de cajon: " . $area . ", " . $situacion);
         }
-        audit_log("cajones.editar", "cajon", $id, "Cambio manual de cajon: " . $area . ", " . $situacion);
+        mysqli_commit($conexion);
+    } catch (Throwable $e) {
+        mysqli_rollback($conexion);
+        error_log("No se pudo editar el cajon: " . $e->getMessage());
+        flash("No se pudo editar el cajon.", "danger");
     }
     mysqli_close($conexion);
     header("location:index.php");
