@@ -7,7 +7,7 @@
 
 $dbName = getenv("DB_NAME") ?: "";
 $socket = getenv("DB_SOCKET") ?: "";
-if (!in_array($dbName, ["est_logica", "est_fase1", "est_fase2"], true) || $socket === "") {
+if (!in_array($dbName, ["est_logica", "est_fase1", "est_fase2", "est_logica2"], true) || $socket === "") {
     fwrite(STDERR, "Define DB_NAME=est_logica (o est_fase1) y DB_SOCKET.\n");
     exit(2);
 }
@@ -538,6 +538,76 @@ resguardar($c1, "AAA1", 7);
 ok(uno("SELECT estado FROM reservas WHERE cliente_id=2") === "activa" && uno("SELECT COUNT(*) FROM resguardo WHERE cliente_id=1 AND id_cajon=7") == 1 && uno("SELECT estado FROM reservas WHERE cliente_id=1 AND cajon_id=7") === "usada", "aislamiento: resguardar en un cliente solo usa la reserva de ese cliente");
 $ac->enviar("index.php", "index.php", ["bloqueo" => "bloquear", "id" => 7, "motivo" => "x"]);
 ok(uno("SELECT bloqueado FROM cajon WHERE cliente_id=2 AND id=7") == 0, "aislamiento: bloquear en un cliente no afecta el cajon de otro");
+// ---- Revision de logica 2 ----
+// Corte de caja: se cuenta por la fecha del cobro (pagos), no por la fecha de entrada; los cobros anteriores a la caja (sin pagos) siguen contando.
+reset_op();
+$ayer = date("Y-m-d H:i:s", time() - 86400);
+q("INSERT INTO resguardo (cliente_id, placas, id_cajon, hora_llegada, fecha, hora_salida, pago) VALUES (1,'AAA1',4,'23:30:00','$ayer','" . date("H:i:s") . "',24)");
+$idr = (int) $db->insert_id;
+q("INSERT INTO pagos (cliente_id, resguardo_id, folio, importe, recibido, cambio, desglose, creado_en) VALUES (1,$idr,901,24,24,0,'x','" . date("Y-m-d H:i:s") . "')");
+q("INSERT INTO resguardo (cliente_id, placas, id_cajon, hora_llegada, fecha, hora_salida, pago) VALUES (1,'BBB2',8,'10:00:00','" . date("Y-m-d") . " 10:00:00','11:00:00',18)");
+$adm->enviar("reporte.php?cliente_id=1", "reporte.php", ["agregar" => 1, "fecInicio" => "", "fecFin" => ""]);
+$adm->pedir("reporteGraf.php");
+ok(preg_match('/datos\.push\(24\);/', $adm->ultimo) && preg_match('/datos\.push\(18\);/', $adm->ultimo), "corte de caja: un cobro de hoy de una estancia que empezo ayer cuenta hoy, y el cobro sin pagos (anterior a la caja) tambien");
+$adm->enviar("reporte.php", "reporte.php", ["agregar" => 1, "fecInicio" => date("Y-m-d", time() - 86400) . "T00:00", "fecFin" => date("Y-m-d", time() - 86400) . "T23:59"]);
+$adm->pedir("reporteGraf.php");
+ok(!preg_match('/datos\.push\(24\);/', $adm->ultimo), "corte de caja: el cobro de hoy no aparece en el corte de ayer");
+
+// Pantalla de cobro: lo que se muestra es el resguardo que se va a cobrar, aunque otra pantalla cambie los datos de la sesion.
+reset_op();
+resguardar($c1, "AAA1", 5);
+resguardar($c1, "CCC3", 7);
+$c1->enviar("pagar.php", "pagar.php", ["placas" => "AAA1", "verificar" => 1]);
+$c1->enviar("resguardar.php", "resguardar.php", ["placas" => "CCC3", "verificar" => 1]);
+$html = $c1->pedir("pagaradd.php");
+ok(preg_match('/name="placas"[^>]*value="AAA1"/', $html) && preg_match('/name="id_cajon"[^>]*value="5"/', $html), "cobro: la pantalla de pago muestra placas y cajon del resguardo a cobrar (no los de otra consulta)");
+
+// Reservar un vehiculo que ya esta dentro no tiene sentido.
+reset_op();
+resguardar($c1, "AAA1", 5);
+reservar($c1, "AAA1", 3);
+ok(uno("SELECT COUNT(*) FROM reservas WHERE placas='AAA1'") == 0 && uno("SELECT situacion FROM cajon WHERE cliente_id=1 AND id=3") === "disponible", "reservar: un vehiculo con resguardo abierto no puede reservar");
+
+// Un auto que entra a otro cajon suelta su reserva y libera el cajon reservado.
+reset_op();
+reservar($c1, "AAA1", 3);
+resguardar($c1, "AAA1", 4);
+ok(uno("SELECT COUNT(*) FROM resguardo WHERE placas='AAA1' AND id_cajon=4") == 1 && uno("SELECT estado FROM reservas WHERE placas='AAA1'") === "cancelada" && uno("SELECT situacion FROM cajon WHERE cliente_id=1 AND id=3") === "disponible", "resguardar: al entrar a otro cajon la reserva del auto se cancela y su cajon queda libre");
+
+// Editar vehiculo: placas nuevas en la reserva activa; grande no cabe en el cajon de 10 m2 donde ya esta o esta reservado.
+reset_op();
+reservar($c1, "AAA1", 3);
+$idAAA = (int) uno("SELECT id FROM vehiculo WHERE cliente_id=1 AND placas='AAA1'");
+$adm->enviar("editarCon.php?id=$idAAA", "editarCon.php", ["enviar" => 1, "id" => $idAAA, "marca" => "M", "modelo" => "X", "placas" => "AAA9", "color" => "rojo", "tamano" => "Chico", "nombredue" => "Ana"]);
+ok(uno("SELECT COUNT(*) FROM reservas WHERE placas='AAA9' AND estado='activa'") == 1, "vehiculos: cambiar las placas actualiza su reserva activa");
+$adm->enviar("editarCon.php?id=$idAAA", "editarCon.php", ["enviar" => 1, "id" => $idAAA, "marca" => "M", "modelo" => "X", "placas" => "AAA9", "color" => "rojo", "tamano" => "Grande", "nombredue" => "Ana"]);
+ok(uno("SELECT tamano FROM vehiculo WHERE id=$idAAA") === "Chico", "vehiculos: no se cambia a Grande si su cajon reservado es de 10 m2");
+reset_op();
+resguardar($c1, "CCC3", 5);
+$idCCC = (int) uno("SELECT id FROM vehiculo WHERE cliente_id=1 AND placas='CCC3'");
+$adm->enviar("editarCon.php?id=$idCCC", "editarCon.php", ["enviar" => 1, "id" => $idCCC, "marca" => "M", "modelo" => "X", "placas" => "CCC3", "color" => "negro", "tamano" => "Grande", "nombredue" => "Cris"]);
+ok(uno("SELECT tamano FROM vehiculo WHERE id=$idCCC") === "Chico", "vehiculos: no se cambia a Grande si esta resguardado en un cajon de 10 m2");
+q("UPDATE vehiculo SET placas='AAA1' WHERE id=$idAAA");
+
+// Buscadores: ninguna pagina se indexa (incluida la ayuda publica) y robots.txt lo prohibe todo.
+$anon = new Cliente();
+$slug1 = uno("SELECT slug FROM clientes WHERE id = 1");
+$meta = '<meta name="robots" content="noindex, nofollow">';
+$sinMeta = [];
+foreach (glob($raiz . "/public/*.php") as $f) {
+    $cont = file_get_contents($f);
+    if (strpos($cont, '<meta charset="UTF-8">') !== false && strpos($cont, $meta) === false) {
+        $sinMeta[] = basename($f);
+    }
+}
+ok(!$sinMeta && strpos(file_get_contents($raiz . "/public/chat/index.php"), $meta) !== false, "robots: todas las paginas HTML de public/ llevan noindex, nofollow" . ($sinMeta ? " (faltan: " . implode(", ", $sinMeta) . ")" : ""));
+$anon->pedir("login.php");
+ok(strpos($anon->ultimo, $meta) !== false, "robots: la pagina de login lleva el meta noindex");
+$anon->pedir("ayuda.php?c=" . $slug1);
+ok($anon->codigo === 200 && strpos($anon->ultimo, $meta) !== false, "robots: la ayuda publica tambien lleva noindex, nofollow");
+$anon->pedir("robots.txt");
+ok(preg_match('/^User-agent: \*\s+Disallow: \/\s*$/', trim($anon->ultimo)) && stripos($anon->ultimo, "sitemap") === false, "robots: robots.txt prohibe todo y no tiene sitemap");
+
 reset_op();
 echo "\n$total pruebas, $fallas fallas\n";
 exit($fallas ? 1 : 0);

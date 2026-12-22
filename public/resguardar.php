@@ -18,6 +18,7 @@ $filtroArea = ($vehiculoLista['tamano'] ?? 'Chico') === 'Grande' ? " AND area <>
 <!-- cabecera de la pagina web -->
 <head>
     <meta charset="UTF-8">
+    <meta name="robots" content="noindex, nofollow">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- titulo de la pagina-->
     <title>Resguardar Vehiculo</title>
@@ -186,6 +187,21 @@ if (isset($_POST['agregar'])) {
                 db_query("UPDATE cajon SET situacion = 'ocupado' WHERE cliente_id = ? AND id = ?", "ii", $clienteId, $cajon);
                 if ($reserva) {
                     db_query("UPDATE reservas SET estado = 'usada', resguardo_id = ? WHERE id = ?", "ii", $resguardoId, (int) $reserva['id']);
+                }
+                // La reserva que el auto tuviera en otro cajon se cancela y ese cajon se libera (si no hay otro auto adentro).
+                $otra = db_one("SELECT id, cajon_id FROM reservas WHERE cliente_id = ? AND placas = ? AND estado = 'activa' AND cajon_id <> ? FOR UPDATE", "isi", $clienteId, $vehiculo['placas'], $cajon);
+                if ($otra) {
+                    db_query("UPDATE reservas SET estado = 'cancelada' WHERE id = ?", "i", (int) $otra['id']);
+                    db_query(
+                        "UPDATE cajon SET situacion = 'disponible'
+                          WHERE cliente_id = ? AND id = ? AND situacion = 'reservado'
+                            AND NOT EXISTS (SELECT 1 FROM resguardo WHERE cliente_id = ? AND id_cajon = ? AND hora_salida IS NULL)",
+                        "iiii",
+                        $clienteId,
+                        (int) $otra['cajon_id'],
+                        $clienteId,
+                        (int) $otra['cajon_id']
+                    );
                 }
             }
             if ($error === "") {

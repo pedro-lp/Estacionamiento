@@ -27,6 +27,17 @@ if (isset($_POST['enviar'])) {
         flash("Completa todos los datos del vehiculo (las placas solo admiten letras, numeros y guion).", "warning");
     } elseif ($placas !== $actual['placas'] && db_one("SELECT id FROM vehiculo WHERE cliente_id = ? AND placas = ? AND id <> ?", "isi", $actual['cliente_id'], $placas, $id)) {
         flash("Ya existe otro vehiculo con las placas " . $placas . ".", "warning");
+    } elseif ($tamano === 'Grande' && db_one(
+        "SELECT c.id FROM cajon c
+          WHERE c.cliente_id = ? AND c.area = '10m2'
+            AND (EXISTS (SELECT 1 FROM resguardo r WHERE r.cliente_id = c.cliente_id AND r.id_cajon = c.id AND r.placas = ? AND r.hora_salida IS NULL)
+              OR EXISTS (SELECT 1 FROM reservas v WHERE v.cliente_id = c.cliente_id AND v.cajon_id = c.id AND v.placas = ? AND v.estado = 'activa'))",
+        "iss",
+        $actual['cliente_id'],
+        $actual['placas'],
+        $actual['placas']
+    )) {
+        flash("El vehiculo esta resguardado o reservado en un cajon de 10 m2: no puede ser Grande hasta que salga o cancele la reserva.", "warning");
     } else {
         #el vehiculo y su resguardo abierto se actualizan juntos (el resguardo se busca por placas)
         mysqli_begin_transaction($conexion);
@@ -43,6 +54,7 @@ if (isset($_POST['enviar'])) {
         );
         if ($placas !== $actual['placas']) {
             db_query("UPDATE resguardo SET placas = ? WHERE cliente_id = ? AND placas = ? AND hora_salida IS NULL", "sis", $placas, $actual['cliente_id'], $actual['placas']);
+            db_query("UPDATE reservas SET placas = ? WHERE cliente_id = ? AND placas = ? AND estado = 'activa'", "sis", $placas, $actual['cliente_id'], $actual['placas']);
         }
         mysqli_commit($conexion);
         audit_log("vehiculos.editar", "vehiculo", $id, "Vehiculo actualizado");
@@ -83,6 +95,7 @@ if (isset($_POST['enviar'])) {
     <link rel="stylesheet" href="assets/vendor/bootstrap/bootstrap.min.css">
     <link rel="stylesheet" href="assets/app.css">
     <meta charset="UTF-8">
+    <meta name="robots" content="noindex, nofollow">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- titulo de la pagina-->
     <title>Editar Conductor</title>

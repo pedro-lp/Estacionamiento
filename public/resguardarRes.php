@@ -18,6 +18,7 @@ $filtroArea = ($vehiculoLista['tamano'] ?? 'Chico') === 'Grande' ? " AND area <>
 <!-- cabecera de la pagina web -->
 <head>
     <meta charset="UTF-8">
+    <meta name="robots" content="noindex, nofollow">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- titulo de la pagina-->
     <title>Reservar Vehiculo</title>
@@ -109,6 +110,7 @@ if (isset($_POST['agregar'])) {
             mysqli_begin_transaction($conexion);
             $estadoCajon = db_one("SELECT situacion, area, bloqueado FROM cajon WHERE cliente_id = ? AND id = ? FOR UPDATE", "ii", $clienteId, $cajon);
             $activa = db_one("SELECT id FROM reservas WHERE cliente_id = ? AND placas = ? AND estado = 'activa' FOR UPDATE", "is", $clienteId, $vehiculo['placas']);
+            $dentro = db_one("SELECT id FROM resguardo WHERE cliente_id = ? AND placas = ? AND hora_salida IS NULL FOR UPDATE", "is", $clienteId, $vehiculo['placas']);
             if (!$estadoCajon) {
                 $error = "El cajon no existe. No se hizo la reserva.";
             } elseif ((int) $estadoCajon['bloqueado'] === 1) {
@@ -117,6 +119,8 @@ if (isset($_POST['agregar'])) {
                 $error = "El cajon " . $cajon . " ya no esta disponible. No se hizo la reserva.";
             } elseif (!cajon_compatible($vehiculo['tamano'], $estadoCajon['area'])) {
                 $error = "El vehiculo es grande y el cajon " . $cajon . " es de 10 m2. No se hizo la reserva.";
+            } elseif ($dentro) {
+                $error = "El vehiculo " . $vehiculo['placas'] . " ya esta resguardado. No se hizo la reserva.";
             } elseif ($activa) {
                 $error = "El vehiculo " . $vehiculo['placas'] . " ya tiene una reserva activa. No se hizo la reserva.";
             } else {
