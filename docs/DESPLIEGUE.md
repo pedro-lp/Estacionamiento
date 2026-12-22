@@ -77,3 +77,6 @@ Una `Content-Security-Policy` estricta (`script-src 'self'`) romperia hoy estas 
 - `pagar.php`, `pagaradd.php`: `window.location` y `window.open` impresos desde PHP (reemplazar por `header("Location: ...")` y un enlace al PDF).
 - `login.php`, `entrar.php`: `alert()` en linea (mostrar el error con un `div` en la pagina).
 - Atributos `style="..."` en varias paginas (permitirlos con `style-src 'self' 'unsafe-inline'` mientras tanto).
+- Mapa del terreno (fase 3): migracion `database/migrations/2027_02_mapa_terreno.sql` (reverso `_down.sql`). Las imagenes se guardan en
+  `storage/terrenos/<cliente_id>/` (0750/0640, fuera de `public/`) y se sirven con `public/terreno.php` (sesion + permiso `cajones.ver` + cliente activo).
+  El editor es `public/mapa.php` (permiso `cajones.editar`). Respalda `storage/` junto con la base. Pruebas: `DB_SOCKET=... DB_NAME=est_mapa php tests/mapa_test.php`.

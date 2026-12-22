@@ -4,9 +4,11 @@
 //session_cache_limiter('public'); // works too
 #session_start();
 require __DIR__ . '/../conexion.php';
+require_once __DIR__ . '/../mapa_lib.php';
 require_permission("resguardos.crear");
 $clienteId = active_client_id();
 expirar_reservas($clienteId);
+$idsMapa = [];
 // El tamano del vehiculo decide que cajones se ofrecen (grande no va en 10 m2).
 $placasLista = clean_plate($_POST['placas'] ?? ($_SESSION['placas'] ?? ''));
 $vehiculoLista = $placasLista !== '' ? db_one("SELECT tamano FROM vehiculo WHERE cliente_id = ? AND placas = ?", "is", $clienteId, $placasLista) : null;
@@ -73,6 +75,7 @@ $filtroArea = ($vehiculoLista['tamano'] ?? 'Chico') === 'Grande' ? " AND area <>
                                 <?php
                                 $cajones = db_all("SELECT * FROM cajon WHERE cliente_id = ? AND situacion = 'disponible' AND bloqueado = 0" . $filtroArea, "i", $clienteId);
                                 foreach ($cajones as $valores) {
+                                    $idsMapa[] = (int) $valores['id'];
                                     echo '<option value="' . h($valores['id']) . '">' . 'Cajón Num. ' . h($valores['id']) . '</option>';
                                 } ?>
                                 <option value="" disabled="disabled">---Reservados---</option>
@@ -84,11 +87,14 @@ $filtroArea = ($vehiculoLista['tamano'] ?? 'Chico') === 'Grande' ? " AND area <>
                                     $placasLista
                                 );
                                 foreach ($cajones as $valores) {
+                                    $idsMapa[] = (int) $valores['id'];
                                     echo '<option value="' . h($valores['id']) . '">' . 'Cajón Num. ' . h($valores['id']) . '</option>';
                                 }
                                 ?>
                             </select>
                         </div>
+                        <!-- mapa del terreno: tocar un cajon elige el del select -->
+                        <div class="col-12 mb-3"><?php mapa_render($clienteId, "id_cajon", $idsMapa); ?></div>
                         <div class="col-lg-6 col-sm-12 mb-3">
                             fecha:<input type="text" name="fecha" id="fecha" class="form-control" value="<?php date_default_timezone_set('America/Monterrey');
                                                                                                             echo date("d-m-Y"); ?>" readonly>

@@ -7,6 +7,7 @@ session_unset();
 $_SESSION['usuario'] = $usuario;
 $_SESSION['rol'] = $rol;*/
 require __DIR__ . '/../conexion.php';
+require_once __DIR__ . '/../mapa_lib.php';
 require_permission("dashboard.ver");
 $rol = (int) $_SESSION['rol'];
 $clienteId = active_client_id();
@@ -241,6 +242,13 @@ if (isset($_POST['add'])) {
                     </div>
                 <?php
                 }
+                if (can("cajones.editar")) {
+                ?>
+                    <div class="col">
+                        <a class="btn btn-outline-secondary" href="mapa.php">Mapa del terreno</a>
+                    </div>
+                <?php
+                }
                 if (can("clientes.ver")) {
                 ?>
                     <div class="col">
@@ -257,6 +265,8 @@ if (isset($_POST['add'])) {
         if (can("cajones.ver")) {
         ?>
         <div>
+            <!-- mapa del terreno (si el cliente lo tiene) -->
+            <?php mapa_render($clienteId); ?>
             <!-- tabla donde se muestran los cajones del estacionamiento -->
             <table class="table table-parking">
                 <thead class="table-dark text-center">
