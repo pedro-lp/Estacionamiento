@@ -6,6 +6,11 @@
 require __DIR__ . '/../conexion.php';
 require_permission("resguardos.reservar");
 $clienteId = active_client_id();
+expirar_reservas($clienteId);
+// El tamano del vehiculo decide que cajones se ofrecen (grande no va en 10 m2).
+$placasLista = clean_plate($_POST['placas'] ?? ($_SESSION['placas'] ?? ''));
+$vehiculoLista = $placasLista !== '' ? db_one("SELECT tamano FROM vehiculo WHERE cliente_id = ? AND placas = ?", "is", $clienteId, $placasLista) : null;
+$filtroArea = ($vehiculoLista['tamano'] ?? 'Chico') === 'Grande' ? " AND area <> '10m2'" : "";
 ?>
 
 <html lang="es">
@@ -58,7 +63,7 @@ $clienteId = active_client_id();
                             id cajon:<select class="form-select" name="id_cajon">
                                 <option value="" disabled="disabled">---Disponibles---</option>
                                 <?php
-                                $cajones = db_all("SELECT * FROM cajon WHERE cliente_id = ? AND situacion = 'disponible'", "i", $clienteId);
+                                $cajones = db_all("SELECT * FROM cajon WHERE cliente_id = ? AND situacion = 'disponible' AND bloqueado = 0" . $filtroArea, "i", $clienteId);
                                 foreach ($cajones as $valores) {
                                     echo '<option value="' . h($valores['id']) . '">' . 'Cajón Num. ' . h($valores['id']) . '</option>';
                                 } ?>
@@ -99,10 +104,43 @@ if (isset($_POST['agregar'])) {
     } elseif ($cajon === 0) {
         $error = "Elige un cajon valido. No se hizo la reserva.";
     } else {
-        #solo un cajon disponible se puede reservar (uno ocupado o ya reservado no se pisa)
-        $stmt = db_query("UPDATE cajon SET situacion = 'reservado' WHERE cliente_id = ? AND id = ? AND situacion = 'disponible'", "ii", $clienteId, $cajon);
-        if (mysqli_stmt_affected_rows($stmt) !== 1) {
-            $error = "El cajon " . $cajon . " ya no esta disponible. No se hizo la reserva.";
+        #en una transaccion: solo un cajon disponible, sin bloqueo y compatible se reserva; un vehiculo y un cajon tienen una sola reserva activa
+        try {
+            mysqli_begin_transaction($conexion);
+            $estadoCajon = db_one("SELECT situacion, area, bloqueado FROM cajon WHERE cliente_id = ? AND id = ? FOR UPDATE", "ii", $clienteId, $cajon);
+            $activa = db_one("SELECT id FROM reservas WHERE cliente_id = ? AND placas = ? AND estado = 'activa' FOR UPDATE", "is", $clienteId, $vehiculo['placas']);
+            if (!$estadoCajon) {
+                $error = "El cajon no existe. No se hizo la reserva.";
+            } elseif ((int) $estadoCajon['bloqueado'] === 1) {
+                $error = "El cajon " . $cajon . " esta bloqueado. No se hizo la reserva.";
+            } elseif ($estadoCajon['situacion'] !== 'disponible') {
+                $error = "El cajon " . $cajon . " ya no esta disponible. No se hizo la reserva.";
+            } elseif (!cajon_compatible($vehiculo['tamano'], $estadoCajon['area'])) {
+                $error = "El vehiculo es grande y el cajon " . $cajon . " es de 10 m2. No se hizo la reserva.";
+            } elseif ($activa) {
+                $error = "El vehiculo " . $vehiculo['placas'] . " ya tiene una reserva activa. No se hizo la reserva.";
+            } else {
+                db_query(
+                    "INSERT INTO reservas (cliente_id, cajon_id, placas, usuario_id, creada_en, expira_en, estado) VALUES (?, ?, ?, ?, ?, ?, 'activa')",
+                    "iisiss",
+                    $clienteId,
+                    $cajon,
+                    $vehiculo['placas'],
+                    current_user_id(),
+                    date('Y-m-d H:i:s'),
+                    date('Y-m-d H:i:s', time() + RESERVA_MINUTOS * 60)
+                );
+                db_query("UPDATE cajon SET situacion = 'reservado' WHERE cliente_id = ? AND id = ?", "ii", $clienteId, $cajon);
+            }
+            if ($error === "") {
+                mysqli_commit($conexion);
+            } else {
+                mysqli_rollback($conexion);
+            }
+        } catch (Throwable $e) {
+            mysqli_rollback($conexion);
+            error_log("No se pudo crear la reserva: " . $e->getMessage());
+            $error = "No se pudo crear la reserva (el cajon o el vehiculo ya tienen una reserva activa).";
         }
     }
     if ($error !== "") {

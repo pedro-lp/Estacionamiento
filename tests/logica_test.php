@@ -1,5 +1,5 @@
 <?php
-// Pruebas de logica contra una base LOCAL temporal (est_logica). No usar con datos reales.
+// Pruebas de logica contra una base LOCAL temporal (est_logica, est_fase1 o est_fase2). No usar con datos reales.
 //
 // Uso (desde la raiz del repo, con MariaDB local escuchando en el socket indicado):
 //   DB_SOCKET=/tmp/est_logica.sock DB_NAME=est_logica php tests/logica_test.php
@@ -7,7 +7,7 @@
 
 $dbName = getenv("DB_NAME") ?: "";
 $socket = getenv("DB_SOCKET") ?: "";
-if (!in_array($dbName, ["est_logica", "est_fase1"], true) || $socket === "") {
+if (!in_array($dbName, ["est_logica", "est_fase1", "est_fase2"], true) || $socket === "") {
     fwrite(STDERR, "Define DB_NAME=est_logica (o est_fase1) y DB_SOCKET.\n");
     exit(2);
 }
@@ -138,10 +138,13 @@ function uno($sql)
 function reset_op()
 {
     q("DELETE FROM pagos");
+    q("DELETE FROM reservas");
     q("DELETE FROM resguardo");
-    q("UPDATE cajon SET situacion = 'disponible'");
+    q("UPDATE cajon SET situacion = 'disponible', bloqueado = 0");
 }
 
+// BBB2 es Grande: las pruebas anteriores a la fase 2 lo usan en los cajones 2, 5, 6 y 9; se ponen en 15 m2 hasta la seccion de fase 2.
+q("UPDATE cajon SET area = '15m2' WHERE cliente_id = 1 AND id IN (2, 5, 6, 9)");
 $c1 = new Cliente();
 ok($c1->login("cajero1"), "login cajero1");
 $adm = new Cliente();
@@ -175,8 +178,8 @@ $c1->enviar("resguardarRes.php", "resguardarRes.php", ["placas" => "BBB2", "id_c
 ok(uno("SELECT situacion FROM cajon WHERE cliente_id=1 AND id=5") === "ocupado", "reservar: un cajon ocupado no se puede pasar a reservado");
 $c1->enviar("resguardarRes.php", "resguardarRes.php", ["placas" => "BBB2", "id_cajon" => 9, "agregar" => 1]);
 ok(uno("SELECT situacion FROM cajon WHERE cliente_id=1 AND id=9") === "reservado", "reservar: cajon libre pasa a reservado");
-resguardar($c1, "CCC3", 9);
-ok(uno("SELECT situacion FROM cajon WHERE cliente_id=1 AND id=9") === "ocupado" && uno("SELECT COUNT(*) FROM resguardo WHERE id_cajon=9") == 1, "resguardar sobre cajon reservado lo ocupa");
+resguardar($c1, "BBB2", 9);
+ok(uno("SELECT situacion FROM cajon WHERE cliente_id=1 AND id=9") === "ocupado" && uno("SELECT COUNT(*) FROM resguardo WHERE id_cajon=9") == 1, "resguardar sobre cajon reservado (con las mismas placas) lo ocupa");
 
 // ---- Pagar ----
 function pagar($c, $placas, $extra = [])
@@ -416,6 +419,125 @@ $anon->pedir("pagos.php");
 ok($anon->codigo === 302, "historial: sin sesion redirige al login");
 $c1->pedir("index.php");
 ok(strpos($c1->ultimo, "pagos.php") !== false, "historial: enlace desde el menu");
+reset_op();
+
+// ---- Fase 2: reservas, tamano de cajon y bloqueo ----
+q("UPDATE cajon SET area = '10m2' WHERE cliente_id = 1 AND id IN (2, 5, 6, 9)");
+function reservar($c, $placas, $cajon)
+{
+    $c->enviar("resguardarRes.php", "resguardarRes.php", ["placas" => $placas, "verificar" => 1]);
+    return $c->enviar("resguardarRes.php", "resguardarRes.php", ["placas" => $placas, "id_cajon" => $cajon, "agregar" => 1]);
+}
+$idCaj1 = (int) uno("SELECT id FROM usuarios WHERE Usuario='cajero1'");
+reset_op();
+// Reserva con placas y usuario.
+reservar($c1, "AAA1", 3);
+$rv = q("SELECT * FROM reservas WHERE cliente_id=1 AND cajon_id=3")->fetch_assoc();
+ok($rv && $rv["placas"] === "AAA1" && (int) $rv["usuario_id"] === $idCaj1 && $rv["estado"] === "activa" && uno("SELECT situacion FROM cajon WHERE cliente_id=1 AND id=3") === "reservado", "reserva: guarda placas, quien reservo, estado activa y cajon reservado");
+ok($rv && abs(strtotime($rv["expira_en"]) - time() - 30 * 60) < 120, "reserva: expira a los 30 minutos");
+reservar($c1, "AAA1", 4);
+ok(uno("SELECT COUNT(*) FROM reservas WHERE cliente_id=1 AND placas='AAA1' AND estado='activa'") == 1 && uno("SELECT situacion FROM cajon WHERE cliente_id=1 AND id=4") === "disponible", "reserva: segunda reserva del mismo auto se rechaza");
+reservar($c1, "CCC3", 3);
+ok(uno("SELECT COUNT(*) FROM reservas WHERE cliente_id=1 AND cajon_id=3 AND estado='activa'") == 1 && uno("SELECT COUNT(*) FROM reservas WHERE placas='CCC3'") == 0, "reserva: segunda reserva en el mismo cajon se rechaza");
+// La base tambien lo impide aunque falle la validacion de la pagina.
+function insertar_rechazado($sql)
+{
+    try {
+        q($sql);
+        return false;
+    } catch (Throwable $e) {
+        return true;
+    }
+}
+$rechazo = insertar_rechazado("INSERT INTO reservas (cliente_id, cajon_id, placas, expira_en) VALUES (1, 3, 'ZZZ', DATE_ADD(NOW(), INTERVAL 1 HOUR))");
+ok($rechazo && uno("SELECT COUNT(*) FROM reservas WHERE cliente_id=1 AND cajon_id=3 AND estado='activa'") == 1, "reserva: el indice unico impide dos activas en un cajon");
+$rechazo = insertar_rechazado("INSERT INTO reservas (cliente_id, cajon_id, placas, expira_en) VALUES (1, 4, 'AAA1', DATE_ADD(NOW(), INTERVAL 1 HOUR))");
+ok($rechazo && uno("SELECT COUNT(*) FROM reservas WHERE cliente_id=1 AND placas='AAA1' AND estado='activa'") == 1, "reserva: el indice unico impide dos activas para las mismas placas");
+
+// Expiracion.
+q("UPDATE reservas SET expira_en = DATE_SUB(NOW(), INTERVAL 1 MINUTE) WHERE cliente_id=1 AND cajon_id=3");
+$c1->pedir("index.php");
+ok(uno("SELECT estado FROM reservas WHERE cliente_id=1 AND cajon_id=3") === "expirada" && uno("SELECT situacion FROM cajon WHERE cliente_id=1 AND id=3") === "disponible", "expiracion: al cargar index.php la reserva vencida se marca expirada y libera el cajon");
+reservar($c1, "CCC3", 3);
+ok(uno("SELECT COUNT(*) FROM reservas WHERE cliente_id=1 AND cajon_id=3 AND estado='activa' AND placas='CCC3'") == 1, "expiracion: una reserva vencida no bloquea el cajon (otro auto lo reserva)");
+q("UPDATE reservas SET expira_en = DATE_SUB(NOW(), INTERVAL 1 MINUTE) WHERE cliente_id=1 AND cajon_id=3 AND estado='activa'");
+resguardar($c1, "DDD4", 3);
+ok(uno("SELECT COUNT(*) FROM resguardo WHERE placas='DDD4' AND id_cajon=3") == 1 && uno("SELECT estado FROM reservas WHERE placas='CCC3'") === "expirada", "expiracion: resguardar.php tambien expira antes de validar (un auto distinto entra al cajon vencido)");
+// Un cajon con resguardo abierto no se libera por expirar.
+reset_op();
+reservar($c1, "AAA1", 3);
+q("UPDATE reservas SET expira_en = DATE_SUB(NOW(), INTERVAL 1 MINUTE) WHERE cliente_id=1 AND cajon_id=3");
+q("INSERT INTO resguardo (cliente_id, placas, id_cajon, hora_llegada, fecha) VALUES (1,'CCC3',3,'" . date("H:i:s") . "','" . date("Y-m-d H:i:s") . "')");
+q("UPDATE cajon SET situacion='reservado' WHERE cliente_id=1 AND id=3");
+$c1->pedir("index.php");
+ok(uno("SELECT estado FROM reservas WHERE cliente_id=1 AND cajon_id=3") === "expirada" && uno("SELECT situacion FROM cajon WHERE cliente_id=1 AND id=3") === "reservado", "expiracion: no libera el cajon si hay un resguardo abierto");
+
+// Resguardo en cajon reservado.
+reset_op();
+reservar($c1, "AAA1", 3);
+resguardar($c1, "CCC3", 3);
+ok(uno("SELECT COUNT(*) FROM resguardo WHERE id_cajon=3") == 0 && uno("SELECT estado FROM reservas WHERE cliente_id=1 AND cajon_id=3") === "activa" && uno("SELECT situacion FROM cajon WHERE cliente_id=1 AND id=3") === "reservado", "resguardar: en cajon reservado con placas distintas se rechaza y la reserva sigue activa");
+resguardar($c1, "AAA1", 3);
+$idRes = (int) uno("SELECT id FROM resguardo WHERE placas='AAA1' AND id_cajon=3");
+ok($idRes > 0 && uno("SELECT estado FROM reservas WHERE cliente_id=1 AND cajon_id=3") === "usada" && (int) uno("SELECT resguardo_id FROM reservas WHERE cliente_id=1 AND cajon_id=3") === $idRes && uno("SELECT situacion FROM cajon WHERE cliente_id=1 AND id=3") === "ocupado", "resguardar: con las mismas placas pasa, la reserva queda usada y ligada al resguardo");
+// La lista de cajones de resguardar no ofrece el cajon reservado para otras placas.
+reset_op();
+reservar($c1, "AAA1", 3);
+$html = $c1->enviar("resguardar.php", "resguardar.php", ["placas" => "CCC3", "verificar" => 1]);
+$html2 = $c1->enviar("resguardar.php", "resguardar.php", ["placas" => "AAA1", "verificar" => 1]);
+ok(strpos($html, 'value="3"') === false && strpos($html2, 'value="3"') !== false, "resguardar: el cajon reservado solo se ofrece a las placas que lo reservaron");
+
+// Tamano del vehiculo y area del cajon.
+reset_op();
+resguardar($c1, "BBB2", 5);
+ok(uno("SELECT COUNT(*) FROM resguardo WHERE placas='BBB2'") == 0 && uno("SELECT situacion FROM cajon WHERE cliente_id=1 AND id=5") === "disponible", "tamano: vehiculo grande en cajon de 10 m2 se rechaza (resguardar)");
+reservar($c1, "BBB2", 5);
+ok(uno("SELECT COUNT(*) FROM reservas WHERE placas='BBB2'") == 0 && uno("SELECT situacion FROM cajon WHERE cliente_id=1 AND id=5") === "disponible", "tamano: vehiculo grande en cajon de 10 m2 se rechaza (reservar)");
+resguardar($c1, "CCC3", 5);
+ok(uno("SELECT COUNT(*) FROM resguardo WHERE placas='CCC3' AND id_cajon=5") == 1, "tamano: vehiculo chico en cajon de 10 m2 se acepta");
+resguardar($c1, "BBB2", 17);
+ok(uno("SELECT COUNT(*) FROM resguardo WHERE placas='BBB2' AND id_cajon=17") == 1, "tamano: vehiculo grande en cajon de 15 m2 se acepta");
+reset_op();
+$hg = $c1->enviar("resguardar.php", "resguardar.php", ["placas" => "BBB2", "verificar" => 1]);
+$hc = $c1->enviar("resguardar.php", "resguardar.php", ["placas" => "CCC3", "verificar" => 1]);
+ok(strpos($hg, 'value="5"') === false && strpos($hg, 'value="17"') !== false && strpos($hc, 'value="5"') !== false && strpos($hc, 'value="17"') !== false, "tamano: la lista de cajones solo ofrece los compatibles (grande sin 10 m2, chico todos)");
+$hg2 = $c1->enviar("resguardarRes.php", "resguardarRes.php", ["placas" => "BBB2", "verificar" => 1]);
+ok(strpos($hg2, 'value="5"') === false && strpos($hg2, 'value="17"') !== false, "tamano: la lista de reservar tambien filtra para vehiculo grande");
+
+// Bloqueo manual de cajon.
+reset_op();
+$adm->enviar("index.php?cliente_id=1", "index.php", ["bloqueo" => "bloquear", "id" => 10, "motivo" => ""]);
+ok(uno("SELECT bloqueado FROM cajon WHERE cliente_id=1 AND id=10") == 0, "bloqueo: sin motivo se rechaza");
+$adm->enviar("index.php?cliente_id=1", "index.php", ["bloqueo" => "bloquear", "id" => 10, "motivo" => "Piso en reparacion"]);
+ok(uno("SELECT bloqueado FROM cajon WHERE cliente_id=1 AND id=10") == 1 && strpos((string) uno("SELECT descripcion FROM bitacora WHERE accion='cajones.bloquear' AND entidad_id=10 ORDER BY id DESC LIMIT 1"), "Piso en reparacion") !== false, "bloqueo: con motivo se bloquea y el motivo queda en la bitacora");
+resguardar($c1, "CCC3", 10);
+reservar($c1, "AAA1", 10);
+ok(uno("SELECT COUNT(*) FROM resguardo WHERE id_cajon=10") == 0 && uno("SELECT COUNT(*) FROM reservas WHERE cajon_id=10") == 0, "bloqueo: un cajon bloqueado no se resguarda ni se reserva");
+$hb = $c1->enviar("resguardar.php", "resguardar.php", ["placas" => "CCC3", "verificar" => 1]);
+ok(strpos($hb, 'value="10"') === false && strpos($hb, 'value="11"') !== false, "bloqueo: la lista de cajones no ofrece el cajon bloqueado");
+resguardar($c1, "DDD4", 11);
+$adm->enviar("index.php?cliente_id=1", "index.php", ["bloqueo" => "bloquear", "id" => 11, "motivo" => "Prueba"]);
+ok(uno("SELECT bloqueado FROM cajon WHERE cliente_id=1 AND id=11") == 0, "bloqueo: no se bloquea un cajon ocupado");
+$adm->enviar("index.php?cliente_id=1", "index.php", ["bloqueo" => "liberar", "id" => 10]);
+ok(uno("SELECT bloqueado FROM cajon WHERE cliente_id=1 AND id=10") == 0 && uno("SELECT COUNT(*) FROM bitacora WHERE accion='cajones.desbloquear' AND entidad_id=10") == 1, "bloqueo: se libera y queda en la bitacora");
+resguardar($c1, "CCC3", 10);
+ok(uno("SELECT COUNT(*) FROM resguardo WHERE id_cajon=10") == 1, "bloqueo: liberado, el cajon vuelve a usarse");
+$c1->enviar("index.php", "index.php", ["bloqueo" => "bloquear", "id" => 12, "motivo" => "x"]);
+ok(uno("SELECT bloqueado FROM cajon WHERE cliente_id=1 AND id=12") == 0, "bloqueo: un usuario sin permiso de editar cajones no puede bloquear");
+
+// Aislamiento entre clientes.
+reset_op();
+q("INSERT INTO reservas (cliente_id, cajon_id, placas, usuario_id, expira_en) VALUES (2, 7, 'AAA1', NULL, DATE_ADD(NOW(), INTERVAL 1 HOUR))");
+q("UPDATE cajon SET situacion='reservado' WHERE cliente_id=2 AND id=7");
+reservar($c1, "AAA1", 7);
+ok(uno("SELECT COUNT(*) FROM reservas WHERE cliente_id=1 AND cajon_id=7 AND placas='AAA1' AND estado='activa'") == 1 && uno("SELECT COUNT(*) FROM reservas WHERE cliente_id=2 AND estado='activa'") == 1, "aislamiento: la reserva de otro cliente (mismo cajon y placas) no bloquea ni se mezcla");
+q("UPDATE reservas SET expira_en = DATE_SUB(NOW(), INTERVAL 1 MINUTE) WHERE cliente_id=2");
+$c1->pedir("index.php");
+ok(uno("SELECT estado FROM reservas WHERE cliente_id=2") === "activa" && uno("SELECT situacion FROM cajon WHERE cliente_id=2 AND id=7") === "reservado", "aislamiento: expirar las reservas de un cliente no toca las de otro");
+resguardar($c1, "AAA1", 7);
+ok(uno("SELECT estado FROM reservas WHERE cliente_id=2") === "activa" && uno("SELECT COUNT(*) FROM resguardo WHERE cliente_id=1 AND id_cajon=7") == 1 && uno("SELECT estado FROM reservas WHERE cliente_id=1 AND cajon_id=7") === "usada", "aislamiento: resguardar en un cliente solo usa la reserva de ese cliente");
+$ac->enviar("index.php", "index.php", ["bloqueo" => "bloquear", "id" => 7, "motivo" => "x"]);
+ok(uno("SELECT bloqueado FROM cajon WHERE cliente_id=2 AND id=7") == 0, "aislamiento: bloquear en un cliente no afecta el cajon de otro");
 reset_op();
 echo "\n$total pruebas, $fallas fallas\n";
 exit($fallas ? 1 : 0);
