@@ -6,6 +6,11 @@
 require __DIR__ . '/../conexion.php';
 require_permission("resguardos.crear");
 $clienteId = active_client_id();
+expirar_reservas($clienteId);
+// El tamano del vehiculo decide que cajones se ofrecen (grande no va en 10 m2).
+$placasLista = clean_plate($_POST['placas'] ?? ($_SESSION['placas'] ?? ''));
+$vehiculoLista = $placasLista !== '' ? db_one("SELECT tamano FROM vehiculo WHERE cliente_id = ? AND placas = ?", "is", $clienteId, $placasLista) : null;
+$filtroArea = ($vehiculoLista['tamano'] ?? 'Chico') === 'Grande' ? " AND area <> '10m2'" : "";
 ?>
 
 <html lang="es">
@@ -65,12 +70,18 @@ $clienteId = active_client_id();
                             id cajon:<select class="form-select" name="id_cajon">
                                 <option value="" disabled="disabled">---Disponibles---</option>
                                 <?php
-                                $cajones = db_all("SELECT * FROM cajon WHERE cliente_id = ? AND situacion = 'disponible'", "i", $clienteId);
+                                $cajones = db_all("SELECT * FROM cajon WHERE cliente_id = ? AND situacion = 'disponible' AND bloqueado = 0" . $filtroArea, "i", $clienteId);
                                 foreach ($cajones as $valores) {
                                     echo '<option value="' . h($valores['id']) . '">' . 'Cajón Num. ' . h($valores['id']) . '</option>';
                                 } ?>
                                 <option value="" disabled="disabled">---Reservados---</option>
-                                <?php $cajones = db_all("SELECT * FROM cajon WHERE cliente_id = ? AND situacion = 'reservado'", "i", $clienteId);
+                                <?php $cajones = db_all(
+                                    "SELECT * FROM cajon WHERE cliente_id = ? AND situacion = 'reservado' AND bloqueado = 0" . $filtroArea . "
+                                        AND NOT EXISTS (SELECT 1 FROM reservas r WHERE r.cliente_id = cajon.cliente_id AND r.cajon_id = cajon.id AND r.estado = 'activa' AND r.placas <> ?)",
+                                    "is",
+                                    $clienteId,
+                                    $placasLista
+                                );
                                 foreach ($cajones as $valores) {
                                     echo '<option value="' . h($valores['id']) . '">' . 'Cajón Num. ' . h($valores['id']) . '</option>';
                                 }
@@ -144,12 +155,19 @@ if (isset($_POST['agregar'])) {
         #en una transaccion: el cajon debe estar libre o reservado y el auto no debe tener otro resguardo abierto
         try {
             mysqli_begin_transaction($conexion);
-            $estadoCajon = db_one("SELECT situacion FROM cajon WHERE cliente_id = ? AND id = ? FOR UPDATE", "ii", $clienteId, $cajon);
+            $estadoCajon = db_one("SELECT situacion, area, bloqueado FROM cajon WHERE cliente_id = ? AND id = ? FOR UPDATE", "ii", $clienteId, $cajon);
+            $reserva = db_one("SELECT id, placas FROM reservas WHERE cliente_id = ? AND cajon_id = ? AND estado = 'activa' FOR UPDATE", "ii", $clienteId, $cajon);
             $abierto = db_one("SELECT id FROM resguardo WHERE cliente_id = ? AND placas = ? AND hora_salida IS NULL FOR UPDATE", "is", $clienteId, $vehiculo['placas']);
             if (!$estadoCajon) {
                 $error = "El cajon no existe. No se creo el resguardo.";
+            } elseif ((int) $estadoCajon['bloqueado'] === 1) {
+                $error = "El cajon " . $cajon . " esta bloqueado. No se creo el resguardo.";
             } elseif ($estadoCajon['situacion'] === 'ocupado') {
                 $error = "El cajon " . $cajon . " ya esta ocupado. No se creo el resguardo.";
+            } elseif (!cajon_compatible($vehiculo['tamano'], $estadoCajon['area'])) {
+                $error = "El vehiculo es grande y el cajon " . $cajon . " es de 10 m2. No se creo el resguardo.";
+            } elseif ($reserva && $reserva['placas'] !== $vehiculo['placas']) {
+                $error = "El cajon " . $cajon . " esta reservado para otras placas. No se creo el resguardo.";
             } elseif ($abierto) {
                 $error = "El vehiculo " . $vehiculo['placas'] . " ya tiene un resguardo abierto. No se creo el resguardo.";
             } else {
@@ -166,6 +184,9 @@ if (isset($_POST['agregar'])) {
                 );
                 $resguardoId = (int) mysqli_insert_id($conexion);
                 db_query("UPDATE cajon SET situacion = 'ocupado' WHERE cliente_id = ? AND id = ?", "ii", $clienteId, $cajon);
+                if ($reserva) {
+                    db_query("UPDATE reservas SET estado = 'usada', resguardo_id = ? WHERE id = ?", "ii", $resguardoId, (int) $reserva['id']);
+                }
             }
             if ($error === "") {
                 mysqli_commit($conexion);

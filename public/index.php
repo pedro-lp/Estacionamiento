@@ -10,6 +10,50 @@ require __DIR__ . '/../conexion.php';
 require_permission("dashboard.ver");
 $rol = (int) $_SESSION['rol'];
 $clienteId = active_client_id();
+expirar_reservas($clienteId);
+
+// Bloqueo manual de un cajon (casos extraordinarios): pide motivo, queda en la bitacora y se puede liberar.
+if (isset($_POST['bloqueo'])) {
+    verify_csrf();
+    require_permission("cajones.editar");
+    $id = clean_cajon_id($_POST['id'] ?? 0);
+    $liberar = ($_POST['bloqueo'] ?? '') === 'liberar';
+    $motivo = clean_text($_POST['motivo'] ?? '', 150);
+    try {
+        mysqli_begin_transaction($conexion);
+        $cajon = $id ? db_one("SELECT situacion, bloqueado FROM cajon WHERE cliente_id = ? AND id = ? FOR UPDATE", "ii", $clienteId, $id) : null;
+        if (!$cajon) {
+            mysqli_rollback($conexion);
+            http_response_code(404);
+            exit("Cajon no encontrado");
+        }
+        $abierto = db_one("SELECT id FROM resguardo WHERE cliente_id = ? AND id_cajon = ? AND hora_salida IS NULL", "ii", $clienteId, $id);
+        $reservada = db_one("SELECT id FROM reservas WHERE cliente_id = ? AND cajon_id = ? AND estado = 'activa'", "ii", $clienteId, $id);
+        if ($liberar) {
+            db_query("UPDATE cajon SET bloqueado = 0 WHERE cliente_id = ? AND id = ?", "ii", $clienteId, $id);
+            audit_log("cajones.desbloquear", "cajon", $id, "Cajon liberado del bloqueo");
+            flash("Cajon " . $id . " liberado del bloqueo.", "success");
+        } elseif ($motivo === '') {
+            flash("Escribe el motivo del bloqueo. No se bloqueo el cajon.", "warning");
+        } elseif ($abierto || $cajon['situacion'] === 'ocupado') {
+            flash("El cajon " . $id . " esta ocupado: no se puede bloquear.", "warning");
+        } elseif ($reservada) {
+            flash("El cajon " . $id . " tiene una reserva activa: no se puede bloquear.", "warning");
+        } else {
+            db_query("UPDATE cajon SET bloqueado = 1 WHERE cliente_id = ? AND id = ?", "ii", $clienteId, $id);
+            audit_log("cajones.bloquear", "cajon", $id, "Cajon bloqueado: " . $motivo);
+            flash("Cajon " . $id . " bloqueado.", "success");
+        }
+        mysqli_commit($conexion);
+    } catch (Throwable $e) {
+        mysqli_rollback($conexion);
+        error_log("No se pudo cambiar el bloqueo del cajon: " . $e->getMessage());
+        flash("No se pudo cambiar el bloqueo del cajon.", "danger");
+    }
+    mysqli_close($conexion);
+    header("location:index.php");
+    exit();
+}
 
 if (isset($_POST['add'])) {
     verify_csrf();
@@ -30,6 +74,10 @@ if (isset($_POST['add'])) {
         flash("El cajon " . $id . " tiene un vehiculo resguardado: cobra la salida en Sacar Vehiculo para liberarlo.", "warning");
     } else {
         db_query("UPDATE cajon SET area = ?, situacion = ? WHERE cliente_id = ? AND id = ?", "ssii", $area, $situacion, $clienteId, $id);
+        // Un cajon que ya no esta 'reservado' pierde su reserva activa.
+        if ($situacion !== 'reservado') {
+            db_query("UPDATE reservas SET estado = 'cancelada' WHERE cliente_id = ? AND cajon_id = ? AND estado = 'activa'", "ii", $clienteId, $id);
+        }
         audit_log("cajones.editar", "cajon", $id, "Cambio manual de cajon: " . $area . ", " . $situacion);
     }
     mysqli_close($conexion);
@@ -207,6 +255,7 @@ if (isset($_POST['add'])) {
 
                                 <?php echo "Id Cajon = " . h($mostrar['id']) . "<br>";#imprime el cajon
                                 echo "Situacion = " . h($mostrar['situacion']) . "<br>";#imprime la situacion
+                                if ((int) $mostrar['bloqueado'] === 1) { echo "BLOQUEADO<br>"; }
                                 if ($mostrar['situacion'] == 'ocupado') {
                                     if ($mostrar2 != null) {#si el cajon esta ocupado lo que hace es mostrar la placa
                                         echo "Placa = " . h($mostrar2['placas']);
@@ -233,6 +282,7 @@ if (isset($_POST['add'])) {
                             <td class="parking-space text-white <?php echo h($mostrar['situacion']); ?>">
                                 <?php echo "Id Cajon = " . h($mostrar['id']) . "<br>";#imprime el cajon
                                 echo "Situacion = " . h($mostrar['situacion']) . "<br>";#imprime la situacion
+                                if ((int) $mostrar['bloqueado'] === 1) { echo "BLOQUEADO<br>"; }
                                 if ($mostrar['situacion'] == 'ocupado') {
                                     if ($mostrar2 != null) {#si el cajon esta ocupado lo que hace es mostrar la placa
                                         echo "Placa = " . h($mostrar2['placas']);
@@ -259,6 +309,7 @@ if (isset($_POST['add'])) {
                             <td class="parking-space text-white <?php echo h($mostrar['situacion']); ?>">
                                 <?php echo "Id Cajon = " . h($mostrar['id']) . "<br>";#imprime el cajon
                                 echo "Situacion = " . h($mostrar['situacion']) . "<br>";#imprime la situacion
+                                if ((int) $mostrar['bloqueado'] === 1) { echo "BLOQUEADO<br>"; }
                                 if ($mostrar['situacion'] == 'ocupado') {
                                     if ($mostrar2 != null) {#si el cajon esta ocupado lo que hace es mostrar la placa
                                         echo "Placa = " . h($mostrar2['placas']);
@@ -280,6 +331,17 @@ if (isset($_POST['add'])) {
         }
         ?>
     </div>
+    <?php if (can("cajones.editar")) { ?>
+    <div class="container p-3">
+        <form class="row g-2 align-items-end justify-content-center" method="POST" action="index.php">
+            <?php echo csrf_field(); ?>
+            <div class="col-auto"><label for="bloqueo_id">Cajon</label><input class="form-control" type="number" min="1" max="24" name="id" id="bloqueo_id" required></div>
+            <div class="col-auto"><label for="bloqueo_motivo">Motivo (para bloquear)</label><input class="form-control" type="text" maxlength="150" name="motivo" id="bloqueo_motivo"></div>
+            <div class="col-auto"><button class="btn btn-outline-danger" type="submit" name="bloqueo" value="bloquear">Bloquear cajon</button></div>
+            <div class="col-auto"><button class="btn btn-outline-secondary" type="submit" name="bloqueo" value="liberar">Liberar bloqueo</button></div>
+        </form>
+    </div>
+    <?php } ?>
     <!-- JavaScript Script-->
     <script src="assets/vendor/bootstrap/bootstrap.bundle.min.js"></script>
 </body>

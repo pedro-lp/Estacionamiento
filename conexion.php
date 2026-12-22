@@ -194,6 +194,43 @@ function clean_cajon_id($value): int
     return ($id >= 1 && $id <= 24) ? $id : 0;
 }
 
+// Minutos que dura una reserva antes de expirar (configurable por ahora aqui).
+define('RESERVA_MINUTOS', 30);
+
+// Vehiculo grande no cabe en cajon de 10 m2; chico va en cualquiera.
+function cajon_compatible(string $tamano, string $area): bool
+{
+    return !($tamano === 'Grande' && $area === '10m2');
+}
+
+// Marca como expiradas las reservas vencidas del cliente y libera el cajon si sigue 'reservado' sin resguardo abierto.
+function expirar_reservas(int $clienteId): void
+{
+    global $conexion;
+    try {
+        mysqli_begin_transaction($conexion);
+        $ahora = date('Y-m-d H:i:s');
+        $vencidas = db_all("SELECT id, cajon_id FROM reservas WHERE cliente_id = ? AND estado = 'activa' AND expira_en < ? FOR UPDATE", "is", $clienteId, $ahora);
+        foreach ($vencidas as $r) {
+            db_query("UPDATE reservas SET estado = 'expirada' WHERE id = ? AND estado = 'activa'", "i", (int) $r['id']);
+            db_query(
+                "UPDATE cajon SET situacion = 'disponible'
+                  WHERE cliente_id = ? AND id = ? AND situacion = 'reservado'
+                    AND NOT EXISTS (SELECT 1 FROM resguardo WHERE cliente_id = ? AND id_cajon = ? AND hora_salida IS NULL)",
+                "iiii",
+                $clienteId,
+                (int) $r['cajon_id'],
+                $clienteId,
+                (int) $r['cajon_id']
+            );
+        }
+        mysqli_commit($conexion);
+    } catch (Throwable $e) {
+        mysqli_rollback($conexion);
+        error_log("No se pudieron expirar las reservas: " . $e->getMessage());
+    }
+}
+
 function clean_datetime_local(string $value): string
 {
     $date = DateTime::createFromFormat('Y-m-d\TH:i', $value);
