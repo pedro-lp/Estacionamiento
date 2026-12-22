@@ -86,3 +86,98 @@ body.parking-app {
     border-collapse: separate;
     border-spacing: 0.5rem;
 }
+
+.mapa-terreno {
+    width: 100%;
+    max-width: 900px;
+    margin: 0 auto 1rem;
+}
+
+.mapa-lienzo {
+    position: relative;
+    width: 100%;
+    background: #e9ecef;
+    border-radius: 0.5rem;
+    overflow: hidden;
+    user-select: none;
+}
+
+.mapa-lienzo > img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    pointer-events: none;
+}
+
+.cajon-mapa {
+    position: absolute;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 2px solid #fff;
+    border-radius: 0.25rem;
+    color: #fff;
+    font-weight: 700;
+    font-size: clamp(0.6rem, 1.8vw, 1rem);
+    line-height: 1;
+    overflow: hidden;
+    opacity: 0.9;
+}
+
+.cajon-mapa.disponible {
+    background: #198754;
+}
+
+.cajon-mapa.ocupado {
+    background: #dc3545;
+}
+
+.cajon-mapa.reservado {
+    background: #ffc107;
+    color: #17211d;
+}
+
+.cajon-mapa.bloqueado {
+    background: #6c757d;
+}
+
+button.cajon-mapa[data-elegible="1"] {
+    cursor: pointer;
+}
+
+button.cajon-mapa:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+}
+
+.cajon-mapa.seleccionado {
+    outline: 3px solid #0d6efd;
+    opacity: 1;
+}
+
+.cajon-mapa.editando {
+    background: rgba(13, 110, 253, 0.55);
+    cursor: move;
+    touch-action: none;
+}
+
+.cajon-mapa .asa {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 14px;
+    height: 14px;
+    background: #fff;
+    border: 2px solid #0d6efd;
+    cursor: nwse-resize;
+    touch-action: none;
+    display: none;
+}
+
+.cajon-mapa.editando.seleccionado .asa {
+    display: block;
+}
