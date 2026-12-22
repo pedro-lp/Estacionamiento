@@ -188,6 +188,7 @@ $cobroVista = calcular_cobro($vista, time());
 <!-- cabecera de la pagina web -->
 <head>
     <meta charset="UTF-8">
+    <meta name="robots" content="noindex, nofollow">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- titulo de la pagina-->
     <title>Sacar Vehiculo</title>
@@ -218,14 +219,14 @@ $cobroVista = calcular_cobro($vista, time());
                     <input type="hidden" name="resguardo_id" value="<?php echo (int) $vista['id']; ?>">
                     <div class="row">
                         <div class="col-lg-6 col-sm-12 mb-3">
-                            placas:<input type="text" name="placas" id="placas" class="form-control" value="<?php echo h($_SESSION['placas'] ?? '');?>" readonly>
+                            placas:<input type="text" name="placas" id="placas" class="form-control" value="<?php echo h($vista['placas']);?>" readonly>
                         </div>
                         <div class="col-lg-6 col-sm-12 mb-3">
                             id cajon:
                             <?php
-                            if ($_SESSION['cajon'] != null) {
+                            if ($vista['id_cajon'] != null) {
                                 #se carga el cajon donde se encuentra
-                                echo '<input type="text" name="id_cajon" id="id_cajon" class="form-control" value="' . h($_SESSION['cajon']) . '" readonly>';
+                                echo '<input type="text" name="id_cajon" id="id_cajon" class="form-control" value="' . h($vista['id_cajon']) . '" readonly>';
                             }
                             ?>
                         </div>
@@ -234,13 +235,13 @@ $cobroVista = calcular_cobro($vista, time());
                                                                                                 echo date("d-m-Y"); ?>" readonly>
                         </div>
                         <div class="col-lg-6 col-sm-12 mb-3">
-                            hora llegada:<input type="text" name="hora_llegada" id="hora_llegada" class="form-control" value="<?php echo h($_SESSION['horaEntrada'] ?? ''); ?>" readonly>
+                            hora llegada:<input type="text" name="hora_llegada" id="hora_llegada" class="form-control" value="<?php echo h($vista['hora_llegada']); ?>" readonly>
                         </div>
                         <div class="col-lg-6 col-sm-12 mb-3">
                             hora salida:<input type="text" name="hora_salida" id="hora_salida" class="form-control" value="<?php echo date("H:i:s"); ?>" readonly>
                         </div>
                         <div class="col-lg-6 col-sm-12 mb-3">
-                            <?php if ($_SESSION['lavado'] == 0) {   ?>
+                            <?php if ((int) $vista['lavado'] === 0) {   ?>
                                 <!-- se muestra si pago por el lavado del auto -->
                                 ¿Requiere lavado de auto?:<input type="text" name="lavado" id="lavado" class="form-control" value="No" readonly>
                             <?php
@@ -250,10 +251,10 @@ $cobroVista = calcular_cobro($vista, time());
                             } ?>                            
                         </div>
                         <div class="col-lg-6 col-sm-12 mb-3">
-                            <?php if ($_SESSION['foto'] != null) {   ?>
+                            <?php if ($vista['foto'] != null) {   ?>
                                 <!-- se muestra la fotografia -->
                                 <label class="form-control" >Foto del Vehiculo:</label>
-                                 <img src="foto.php?id=<?php echo (int) $_SESSION['idresguardo']; ?>" width="300" class="d-inline-block align-top" alt="" loading="lazy">
+                                 <img src="foto.php?id=<?php echo (int) $vista['id']; ?>" width="300" class="d-inline-block align-top" alt="" loading="lazy">
                             <?php
                             } ?>
                         </div>                        

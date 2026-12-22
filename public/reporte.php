@@ -19,6 +19,7 @@ if (isset($_POST['agregar'])) {
 <!-- cabecera de la pagina web -->
 <head>
     <meta charset="UTF-8">
+    <meta name="robots" content="noindex, nofollow">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <!-- titulo de la pagina-->
     <title>Administrar Automoviles</title>

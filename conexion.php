@@ -6,6 +6,8 @@ if (PHP_SAPI !== "cli" && !headers_sent()) {
     header("X-Frame-Options: DENY");
     header("X-Content-Type-Options: nosniff");
     header("Referrer-Policy: same-origin");
+    // Sistema interno con datos privados: ningun buscador debe indexarlo.
+    header("X-Robots-Tag: noindex, nofollow");
 }
 
 // Las paginas publicas (chat de ayuda) definen esta constante para no abrir sesion.

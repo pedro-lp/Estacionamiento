@@ -15,6 +15,7 @@ require_permission("reportes.ver");
     <!-- titulo de la pagina-->
     <title>Ganancias generadas</title>
     <meta charset="UTF-8">
+    <meta name="robots" content="noindex, nofollow">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <script src="assets/vendor/chartjs/chart.umd.min.js"></script>
     <!-- Bootstrap CSS -->
@@ -43,9 +44,21 @@ require_permission("reportes.ver");
     #$result = mysqli_query($conexion, "SELECT * from resguardo");
     #se hace un bucle de repeticion para los 24 cajones
     for ($i = 1; $i <= 24; $i++) {
+        // El corte cuenta lo cobrado en el rango (fecha del cobro en pagos); los cobros anteriores a la caja (sin fila en pagos) se ubican por la fecha de entrada.
         $mostrar = db_one(
-            "SELECT SUM(pago) AS total FROM resguardo WHERE cliente_id = ? AND id_cajon = ? AND fecha BETWEEN ? AND ?",
-            "iiss",
+            "SELECT SUM(t.importe) AS total FROM (
+                SELECT p.importe FROM pagos p INNER JOIN resguardo r ON r.id = p.resguardo_id AND r.cliente_id = p.cliente_id
+                 WHERE p.cliente_id = ? AND r.id_cajon = ? AND p.creado_en BETWEEN ? AND ?
+                UNION ALL
+                SELECT r.pago FROM resguardo r
+                 WHERE r.cliente_id = ? AND r.id_cajon = ? AND r.hora_salida IS NOT NULL AND r.pago > 0 AND r.fecha BETWEEN ? AND ?
+                   AND NOT EXISTS (SELECT 1 FROM pagos p WHERE p.resguardo_id = r.id)
+            ) t",
+            "iissiiss",
+            active_client_id(),
+            $i,
+            $_SESSION['fecInicio'] ?? date('Y-m-d 00:00:00'),
+            $_SESSION['fecFin'] ?? date('Y-m-d 23:59:59'),
             active_client_id(),
             $i,
             $_SESSION['fecInicio'] ?? date('Y-m-d 00:00:00'),
@@ -73,7 +86,7 @@ require_permission("reportes.ver");
         total += a;
     });
     //se manda un mensaje a la etiqueta para que se muestre
-    document.getElementById("mensaje").innerHTML = "Total de ganancias: $" + total;
+    document.getElementById("mensaje").innerHTML = "Total de ganancias: $" + total.toFixed(2);
 
     //se comienza a realizar la grafica de barras
     var ctx = document.getElementById("myChart2").getContext("2d");

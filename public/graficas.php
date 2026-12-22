@@ -15,6 +15,7 @@ require_permission("reportes.ver");
     <!-- titulo de la pagina-->
     <title>Ocupacion por cajón</title>
     <meta charset="UTF-8">
+    <meta name="robots" content="noindex, nofollow">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <script src="assets/vendor/chartjs/chart.umd.min.js"></script>
     <!-- Bootstrap CSS -->
